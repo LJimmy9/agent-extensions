@@ -26,8 +26,6 @@ Subagents cannot see this chat. Every brief states:
 4. What done looks like, and how to check it.
 5. What to report: changes, checks run with their results, and anything unverified.
 
-For visual, risky, or hard-to-undo work, a subagent that did not do the work checks it before you report. Give it specific checks with visible results, for example "capture frames through the hit and confirm the weapon touches the dummy", not a persona.
-
 ## While subagents run
 
 Do not block the main thread. Say what you launched, then end the turn so the user can keep talking to you. Subagents report back on their own, so do not wait or poll.
