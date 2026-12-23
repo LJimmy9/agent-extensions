@@ -21,6 +21,7 @@
 
 - On a phone the card for lines of a diff no longer stays under the keyboard, nor reaches past the screen's side: it lies over the page, as in the chat, and moves up as the keyboard comes.
 - With a phone on its side, or a long draft, the card's field and buttons stay above the keyboard.
+- For text selected with a finger the card stays above the keyboard also where the phone's browser tells of a finer pointer than a finger.
 - The buttons of the bar over picked files are thumb-sized in Pi's own Changes pane too.
 - Worked by touch, what is written in the card is kept like a draft: it is there again after another session or tab, a turned phone, a reload or a plugin's update, and with the quote in the draft should the card fail.
 - Files quoted while a card with words waits: that quote and its words go to the draft first, not lost.
