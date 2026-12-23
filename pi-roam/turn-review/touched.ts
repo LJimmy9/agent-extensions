@@ -80,6 +80,13 @@ function textOf(held: Held): string | null | undefined {
 	return held.kind === "text" ? held.text : held.kind === "nothing" ? null : undefined;
 }
 
+/** `file`, new, with the text `is` as its patch; as it is where that is not known. */
+export function newWith(file: ChangedFile, is: Held | undefined): ChangedFile {
+	const { unseen: _unseen, ...known } = file;
+	if (is === undefined || is.kind === "nothing") return file;
+	return is.kind === "long" ? { ...known, cut: true } : { ...known, ...patchOf(file.path, null, textOf(is)) };
+}
+
 /** Whether both are the same, as far as it is known. */
 export function sameHeld(was: Held, is: Held): boolean {
 	if (was.kind === "text") return is.kind === "text" && was.text === is.text;

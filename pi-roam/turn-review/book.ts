@@ -17,10 +17,11 @@ import {
 	type Observer,
 } from "@earendil-works/pi-roam/v1/worker";
 import type { OpenHarness } from "@earendil-works/pi-roam/v1/worker/harness";
-import type { ChangedFile, Turn, TurnCall } from "./own.ts";
+import { keepLook, lookThrough, passes, stampOf } from "./folder-look.ts";
+import type { ChangedFile, Missed, Turn, TurnCall } from "./own.ts";
 import { turnReviewPlugin } from "./plugin.ts";
 import { repositoryOf, takeSnapshot } from "./snapshot.ts";
-import { changesOf, drop, type Stretch } from "./stretch.ts";
+import { changesOf, drop, type KeptFolder, type Stretch } from "./stretch.ts";
 import { FILE_MAX, FILES_MAX, heldAt, realPath, writtenBy } from "./touched.ts";
 import { callsIn, type EntryLike, readTurns } from "./turns.ts";
 
@@ -65,7 +66,7 @@ const StretchDoc = defineDoc<Stretch>({
 	scope: "conversation",
 	history: "latest",
 	fork: "initial",
-	initial: () => ({ repositories: [], files: [], by: [] }),
+	initial: () => ({ repositories: [], folders: [], missed: [], files: [], by: [] }),
 	checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= 20,
 });
 
@@ -110,18 +111,24 @@ export class TurnBook {
 		if (seen.has(caller) && seen.has(place) && (path === undefined || seen.has(file))) return;
 		// A worker that started anew in the middle of a turn goes on with what is kept.
 		const kept = await open.durable.snapshot(StretchDoc, id, context);
-		const { repositories = [], files = [] } = kept ?? {};
+		const { repositories = [], folders = [], files = [] } = kept ?? {};
 		const root = seen.has(place) ? undefined : await repositoryOf(env, at.folder, context);
 		const known = repositories.some((one) => one.at.machine === at.machine && one.snapshot.root === root);
 		const snapshot = root === undefined || known ? undefined : await takeSnapshot(env, root, context);
+		const answered = known || snapshot !== undefined || seen.has(place);
+		const looked = answered ? undefined : await look(env, at, root, folders, context);
 		const named = path === undefined || files.some((one) => one.path === path && one.at.machine === at.machine);
 		const size = files.reduce((sum, { was }) => sum + (was.kind === "text" ? was.text.length : 0), 0);
+		const info = named ? undefined : await env.fileInfo(path, context);
+		const stamp = info?.ok === true ? stampOf(info.value.size, info.value.mtimeMs) : null;
 		const was = named ? undefined : await heldAt(env, path, Math.min(FILE_MAX, FILES_MAX - size), context);
 		await open.durable.commit(async (tx) => {
 			const doc = await tx.doc(StretchDoc, id);
 			if (by !== id && !doc.by.includes(by)) doc.by.push(by);
 			if (snapshot !== undefined) doc.repositories.push({ at, snapshot, files: files.length });
-			if (was !== undefined && path !== undefined) doc.files.push({ path, was, at });
+			if (was !== undefined && path !== undefined) doc.files.push({ path, was, at, stamp });
+			if (looked !== undefined && "why" in looked) doc.missed = [...(doc.missed ?? []), looked];
+			else if (looked !== undefined) doc.folders = [...(doc.folders ?? []), looked];
 		}, context);
 		for (const one of path === undefined ? [caller, place] : [caller, place, file]) seen.add(one);
 	}
@@ -147,12 +154,15 @@ export class TurnBook {
 			for (const one of stretch.by)
 				if ((await open.durable.snapshot(LiveDoc, one, context))?.run !== undefined) by.push(one);
 			const busy = by.length > 0;
-			const compared = stretch.repositories.length + stretch.files.length > 0;
+			const { repositories, folders = [], missed: before = [] } = stretch;
+			const compared = repositories.length + folders.length + before.length + stretch.files.length > 0;
 			const home = await open.location(conversationKey(id), context);
-			const { files, next } = await changesOf(open, stretch, home, busy, context);
+			const { files, missed, next } = await changesOf(open, stretch, home, busy, context);
 			await open.durable.commit(async (tx) => {
 				const doc = await tx.doc(StretchDoc, id);
 				doc.repositories = busy ? next.repositories : [];
+				doc.folders = busy ? (next.folders ?? []) : [];
+				doc.missed = busy ? (next.missed ?? []) : [];
 				doc.files = busy ? next.files : [];
 				doc.by = by;
 				if (!compared) return;
@@ -160,15 +170,11 @@ export class TurnBook {
 				const turn = (await tx.doc(TurnsDoc, id)).items.find((item) => item.entry === newest);
 				if (turn === undefined) return;
 				turn.files = files.length;
+				if (missed.length > 0) turn.missed = missed;
 				turn.added = files.reduce((sum, file) => sum + file.added, 0);
 				turn.removed = files.reduce((sum, file) => sum + file.removed, 0);
 			}, context);
-			const on = new Set(busy ? next.repositories.map(({ snapshot }) => snapshot.folder) : []);
-			await drop(
-				open,
-				stretch.repositories.filter(({ snapshot }) => !on.has(snapshot.folder)),
-				context,
-			);
+			await drop(open, stretch, busy ? next : { repositories: [], files: [], by: [] }, context);
 		});
 	}
 
@@ -237,6 +243,26 @@ export class TurnBook {
 			if (!open.closing) reportError("jl.turn-review", error);
 		}
 	}
+}
+
+/**
+ * What the folder worked in holds, where git does not answer for it: all of repository `root` where git fails there. None
+ * where a look at one of `folders` has it.
+ */
+async function look(
+	env: ExecutionEnv,
+	at: LocationInput,
+	root: string | undefined,
+	folders: readonly KeptFolder[],
+	context: Context,
+): Promise<KeptFolder | Missed | undefined> {
+	const folder = await realPath(env, root ?? at.folder, context);
+	if (folder === undefined) return { why: "unreadable", folder: at.folder, count: 0 };
+	if (folders.some((kept) => kept.at.machine === at.machine && passes(kept.root, folder))) return undefined;
+	const found = await lookThrough(env, folder, context);
+	if (typeof found === "string") return { why: found, folder, count: 0 };
+	const own = await keepLook(env, found, context);
+	return own === undefined ? { why: "unreadable", folder, count: 0 } : { at, root: folder, folder: own };
 }
 
 /** The conversations that started `id`, a subagent's: the one that did, the one that started that, and so on. */

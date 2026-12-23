@@ -169,7 +169,7 @@ for (const repository of [false, true])
 		const files = [
 			["a.txt", "modified", 1, 1],
 			["b.txt", "added", 1, 0],
-			...(repository ? [["shell.txt", "added", 1, 0]] : []),
+			["shell.txt", "added", 1, 0],
 		];
 		const turn = await turnOf(2);
 		assert.deepEqual([turn.brief, turn.calls], [files, 0]);
@@ -229,13 +229,14 @@ for (const repository of [false, true])
 		assert.deepEqual(await sorted(1), [
 			["a.txt", "modified", 1, 1],
 			["mine.txt", "added", 1, 0],
-			...(repository ? [["s.txt", "added", 1, 0]] : []),
+			["s.txt", "added", 1, 0],
 		]);
 		answer.open();
 		writeFileSync(go, "");
 		assert.deepEqual(await sorted(2), [
 			["a.txt", "modified", 1, 0],
-			...(repository ? [["s.txt", "modified", 1, 0]] : []),
+			// Without git its lines are not known.
+			["s.txt", "modified", repository ? 1 : 0, 0],
 		]);
 		await when(() => readdirSync(states).length === 0);
 	});

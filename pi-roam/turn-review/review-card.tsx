@@ -39,8 +39,9 @@ import { DiffLines } from "./diff-lines.tsx";
 import { type FileKind, fileKindOf, type Kind, kindOf, kindOfScript, lasted, originOf, paceOf } from "./kinds.ts";
 import { useLoad } from "./load.ts";
 import { messages } from "./messages.ts";
-import type { ChangedFile, ScriptCall, Turn, TurnCall, TurnReview } from "./own.ts";
+import type { ChangedFile, Missed, ScriptCall, Turn, TurnCall, TurnReview } from "./own.ts";
 import { parsePatch } from "./patch.ts";
+import { OpenFile, Preview, Thumb, useLook } from "./preview.tsx";
 import { ScrollRail } from "./scroll-rail.tsx";
 import styles from "./turn-review.module.css";
 import { lineOf } from "./turns.ts";
@@ -89,8 +90,9 @@ export function ReviewCard(props: {
 	useEffect(() => {
 		if (!matchMedia("(pointer: coarse)").matches) body.current?.focus({ preventScroll: true });
 	}, [tab]);
+	const { missed = [] } = turn;
 	const tabs: (readonly [Tab, string])[] = [
-		...((turn.files ?? 0) === 0 ? [] : ([["files", t("files", turn.files ?? 0)]] as const)),
+		...((turn.files ?? 0) === 0 && missed.length === 0 ? [] : ([["files", t("files", turn.files ?? 0)]] as const)),
 		...(turn.calls === 0 ? [] : ([["calls", t("calls", turn.calls)]] as const)),
 	];
 	return (
@@ -107,8 +109,17 @@ export function ReviewCard(props: {
 			role="dialog"
 		>
 			<div className={styles.view}>
-				<div className={styles.body} ref={body} tabIndex={-1}>
-					<div hidden={tab !== "files"}>{drawn.has("files") ? <Files entry={entry} held={held} /> : null}</div>
+				<div className={styles.body} data-review-body="" ref={body} tabIndex={-1}>
+					<div hidden={tab !== "files"}>
+						{drawn.has("files") ? (
+							<>
+								{missed.map((one) => (
+									<NotSeen key={`${one.why} ${one.folder}`} missed={one} />
+								))}
+								{turn.files === 0 ? null : <Files entry={entry} held={held} />}
+							</>
+						) : null}
+					</div>
 					<div hidden={tab !== "calls"}>{drawn.has("calls") ? <Calls entry={entry} held={held} /> : null}</div>
 				</div>
 				<ScrollRail body={body} />
@@ -239,6 +250,16 @@ function Loaded<T>(props: {
 	return loaded.value.length === 0 ? <p className={styles.note}>{t("nothing")}</p> : props.children(loaded.value);
 }
 
+/** What the list below may lack. */
+function NotSeen({ missed: { why, folder, count } }: { readonly missed: Missed }) {
+	const { t } = useMessages(messages);
+	return (
+		<p className={`${styles.note} ${styles.missed}`} data-review-missed={why}>
+			{t("missed", why, folder, count)}
+		</p>
+	);
+}
+
 function Files({ entry, held }: { readonly entry: number; readonly held: Reads }) {
 	return (
 		<Loaded entry={entry} load={(entry, ctx) => held.files({ entry }, ctx)}>
@@ -249,7 +270,7 @@ function Files({ entry, held }: { readonly entry: number; readonly held: Reads }
 	);
 }
 
-/** A changed file: a line, opened for its diff. */
+/** A changed file: a line, opened for its diff, or for the file itself where that is no text. */
 function FileRow({ file }: { readonly file: ChangedFile }) {
 	const { t } = useMessages(messages);
 	const { path, previous, status, added, removed } = file;
@@ -258,7 +279,7 @@ function FileRow({ file }: { readonly file: ChangedFile }) {
 	const about = [status === "modified" ? "" : t(status), previous ?? folder];
 	const head = (
 		<>
-			<Mark Icon={FILE_ICONS[fileKindOf(path)]} tone={status} />
+			<Mark Icon={FILE_ICONS[fileKindOf(path)]} tone={status} within={(icon) => <Thumb file={file}>{icon}</Thumb>} />
 			<span className={styles.name}>
 				<strong data-gone={status === "deleted" ? "" : undefined}>{name}</strong>
 				<small>{about.filter(Boolean).join(" · ")}</small>
@@ -270,15 +291,42 @@ function FileRow({ file }: { readonly file: ChangedFile }) {
 	return (
 		<section data-review-name={name}>
 			<Fold comment={comment} head={head} headClass={styles.head}>
-				<FileDiff file={file} />
+				{(open) => <FileBody file={file} open={open} />}
 			</Fold>
 		</section>
 	);
 }
 
-function FileDiff({ file: { path, patch, cut } }: { readonly file: ChangedFile }) {
+/** What is under a file's row. A file drawn here is there only while the row is `open`: closing lets go of it. */
+function FileBody({ file, open }: { readonly file: ChangedFile; readonly open: boolean }) {
+	const { t } = useMessages(messages);
+	const look = useLook(file);
+	const [asText, setAsText] = useState(false);
+	const text = useMemo(() => !file.cut && parsePatch(file.patch).rows.length > 0, [file]);
+	if (look === undefined)
+		return (
+			<>
+				<OpenFile place={file.place} />
+				<FileDiff file={file} />
+			</>
+		);
+	return (
+		<>
+			{open ? <Preview file={file} look={look} /> : null}
+			{text && !asText ? (
+				<button className={styles.more} onClick={() => setAsText(true)} type="button">
+					{t("showText")}
+				</button>
+			) : null}
+			{asText ? <FileDiff file={file} /> : null}
+		</>
+	);
+}
+
+function FileDiff({ file: { path, status, patch, cut, unseen } }: { readonly file: ChangedFile }) {
 	const { t } = useMessages(messages);
 	const parsed = useMemo(() => (cut ? undefined : parsePatch(patch)), [cut, patch]);
+	if (unseen) return <p className={styles.note}>{t(status === "deleted" ? "unseenDeleted" : "unseen")}</p>;
 	if (parsed === undefined) return <p className={styles.note}>{t("tooLong")}</p>;
 	if (parsed.rows.length === 0) return <p className={styles.note}>{t("noText")}</p>;
 	return <DiffLines language={codeLanguage(path)} parsed={parsed} />;
@@ -377,7 +425,7 @@ function Fold(props: {
 	readonly head: ReactNode;
 	readonly headClass: string | undefined;
 	readonly comment?: ReturnType<typeof useComment>;
-	readonly children: ReactNode;
+	readonly children: ReactNode | ((open: boolean) => ReactNode);
 }) {
 	const { head, headClass, comment, children } = props;
 	const [open, setOpen] = useState(false);
@@ -406,7 +454,7 @@ function Fold(props: {
 				</div>
 				{comment?.box}
 			</div>
-			{drawn ? <div hidden={!open}>{children}</div> : null}
+			{drawn ? <div hidden={!open}>{typeof children === "function" ? children(open) : children}</div> : null}
 		</div>
 	);
 }
@@ -436,10 +484,16 @@ const FILE_ICONS: Readonly<Record<FileKind, ComponentType>> = {
 };
 
 /** A row's icon: what it is by its shape, and by its color the kind of tool or what happened to the file. */
-function Mark({ Icon, tone }: { readonly Icon: ComponentType; readonly tone: Kind | ChangedFile["status"] }) {
+function Mark(props: {
+	readonly Icon: ComponentType;
+	readonly tone: Kind | ChangedFile["status"];
+	/** What stands in the icon's place, given the icon. */
+	readonly within?: (icon: ReactNode) => ReactNode;
+}) {
+	const { Icon, tone, within } = props;
 	return (
 		<span aria-hidden="true" className={styles.icon} data-tone={tone}>
-			<Icon />
+			{within === undefined ? <Icon /> : within(<Icon />)}
 		</span>
 	);
 }

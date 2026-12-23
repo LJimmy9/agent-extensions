@@ -8,7 +8,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 export type Loaded<T> =
 	| { readonly kind: "loading" }
 	| { readonly kind: "ready"; readonly value: T }
-	| { readonly kind: "failed" };
+	| { readonly kind: "failed"; readonly error: string };
 
 const LOADING = { kind: "loading" } as const;
 
@@ -24,7 +24,10 @@ export function useLoad<Key, T>(key: Key, load: (key: Key, ctx: Context) => Prom
 			if (aborted.signal.aborted) return;
 			setAnswer({
 				key,
-				loaded: result.kind === "done" ? { kind: "ready", value: result.value } : { kind: "failed" },
+				loaded:
+					result.kind === "done"
+						? { kind: "ready", value: result.value }
+						: { kind: "failed", error: result.kind === "failed" ? result.error : "" },
 			});
 		});
 		return () => aborted.abort();
