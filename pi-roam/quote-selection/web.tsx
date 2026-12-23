@@ -63,7 +63,7 @@ import { blockquote } from "./quote-markdown.ts";
 import { ignoreSecondTap, OPENING_MS, spotBefore } from "./second-tap.ts";
 import styles from "./selection-quote.module.css";
 import type { Then } from "./then.ts";
-import { touch } from "./touch.ts";
+import { touch, workedByFinger } from "./touch.ts";
 import { type Box, cardTop, pickPlace, TOUCH_PILL, touchPlace } from "./touch-place.ts";
 
 export default defineFacet((_host, self) => {
@@ -105,7 +105,14 @@ type Shown =
 	  };
 
 /** What the card quotes: the words of a selection, or the files picked in a Changes pane. */
-type From = { readonly kind: "text"; readonly range: Range } | { readonly kind: "files"; readonly pane: Element };
+type From =
+	| {
+			readonly kind: "text";
+			readonly range: Range;
+			/** Whether a finger selected them. */
+			readonly finger: boolean;
+	  }
+	| { readonly kind: "files"; readonly pane: Element };
 
 /** Where a selection is quoted from: a transcript beside the composer, a Changes pane quoting into it, or another plugin's part. */
 type Region = { readonly kind: "transcript" | "changes" | "part"; readonly element: Element };
@@ -362,7 +369,7 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 		const waiting = note.read();
 		if (waiting !== null && waiting.message.trim() !== "" && !move(waiting.message)) return;
 		// By touch never among the lines: the keyboard, up only after the focus, would cover it there.
-		const among = from.kind === "text" && region.kind !== "transcript" && !touch();
+		const among = from.kind === "text" && region.kind !== "transcript" && !workedByFinger(from.finger);
 		const host = among ? noteHost(marks) : undefined;
 		note.set({ markdown, excerpt, message: "" });
 		shownFor.current = note;
@@ -381,7 +388,7 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 		if (shown.finger) document.getSelection()?.removeAllRanges();
 		// The second of a double tap would be a tap beside the card, which closes it, or land on its buttons.
 		if (touch()) ignoreSecondTap(spotBefore(pill), OPENING_MS);
-		compose({ kind: "text", range: shown.range }, shown.region, quote);
+		compose({ kind: "text", range: shown.range, finger: shown.finger }, shown.region, quote);
 	};
 	/**
 	 * A finger lifted off the pill opens the card: a phone may answer that tap with its selection and give no click. The
@@ -923,8 +930,8 @@ function offered(mark: Element | null, picked: Range | undefined): Shown {
 
 /**
  * The card's place over the page: right below the quoted words, lined up with them; above them where there is no room
- * below. For picked files, where their bar stands, over the pane's bottom. Worked by touch, in sight above the keyboard,
- * over the words where it must (`cardTop`); so also with no words to stand at (`from`), at the foot.
+ * below. For picked files, where their bar stands, over the pane's bottom. Worked by touch, or for words a finger
+ * selected, in sight above the keyboard, over the words where it must (`cardTop`); so also with no words to stand at (`from`), at the foot.
  */
 function cardPlace(from: From | undefined, region: Region, mark: Element | null): CardPlace {
 	const bounds = region.element.getBoundingClientRect();
@@ -933,7 +940,8 @@ function cardPlace(from: From | undefined, region: Region, mark: Element | null)
 	const rects = from?.kind === "text" ? rectsOf(from.range) : [];
 	const first = rects[0];
 	const last = rects.at(-1);
-	if (touch() || first === undefined || last === undefined) {
+	const finger = workedByFinger(from?.kind === "text" && from.finger);
+	if (finger || first === undefined || last === undefined) {
 		if (from?.kind === "files" && !touch())
 			return { left: middle, width, bottom: window.innerHeight - bounds.bottom + BAR_GAP };
 		const visible = visibleOf(region, mark);
