@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.quote-selection",
+	"version": "0.6.0",
+	"title": "Quote selection",
+	"description": "Select any part of a conversation's transcript, or of a session's Changes pane, and quote it into the composer with a Quote button that appears beside the selection; pick files in the Changes pane with checks (drag over several) to quote them together. Draws the Changes pane as one list: its file tree, each diff under its file's row.",
+	"icon": "reply"
+}

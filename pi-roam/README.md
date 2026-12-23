@@ -7,6 +7,7 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | [autocompact](autocompact/README.md) | Summarizes a conversation's older messages at about 200,000 tokens, also on models that take far more | |
 | [clear](clear/README.md) | `/clear` in the message box: the agent starts fresh, the session stays | |
 | [neovim](neovim/README.md) | A real Neovim in a pane beside the chat | Neovim 0.13 or newer, macOS or Linux |
+| [quote-selection](quote-selection/README.md) | Select words in the chat or the Changes pane and quote them into your message | |
 | [resume-keyboard](resume-keyboard/README.md) | Keeps the message box right above a phone's keyboard, and the keyboard closed when you come back to Pi | a phone |
 | [session-keys](session-keys/README.md) | Cmd+1 to Cmd+5 open the first five sessions of the sidebar | the desktop app or an installed web app |
 | [swipe-up](swipe-up/README.md) | Swipe up from the message box for a sheet of sessions and projects | a phone |

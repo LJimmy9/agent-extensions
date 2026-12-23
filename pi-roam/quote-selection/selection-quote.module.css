@@ -1,0 +1,468 @@
+/* The Quote pill above a selection in a transcript, the card right below it that takes a message, and the bar over
+ * the Changes pane while files are picked there. */
+
+/* The composer's part draws nothing where it is; its padding says how much of the screen's edges the phone keeps. */
+.mark {
+	padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px))
+		var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+		var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+		var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+
+/* The pill: the accent's fill, round, with an arrow toward the selection; it pops in with a little spring. */
+.pill {
+	inline-size: max-content;
+	white-space: nowrap;
+	position: fixed;
+	z-index: 1000;
+	translate: -50% 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	block-size: 34px;
+	padding: 0 14px 0 11px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+	font: var(--semantic-typography-ui-label);
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	cursor: pointer;
+	box-shadow:
+		var(--semantic-shadow-popup),
+		0 6px 16px -6px color-mix(in srgb, var(--semantic-color-background-fill-primary) 60%, transparent);
+	transform-origin: 50% 100%;
+	transition:
+		background-color 120ms ease,
+		transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	animation: pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.pill[data-side="below"] {
+	transform-origin: 50% 0;
+}
+
+/* For a finger: as high as a thumb needs (`TOUCH_PILL`), a tap only a tap, under what opens over the page. */
+.pill[data-finger] {
+	z-index: 1;
+	gap: 8px;
+	block-size: 44px;
+	padding: 0 20px 0 16px;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+	touch-action: manipulation;
+	-webkit-touch-callout: none;
+}
+
+/* The arrow: a small turned square under the pill (over it where the pill stands below the selection). */
+.pill::after {
+	content: "";
+	position: absolute;
+	inset-inline-start: 50%;
+	inset-block-end: -4px;
+	inline-size: 9px;
+	block-size: 9px;
+	translate: -50% 0;
+	rotate: 45deg;
+	border-radius: 2px;
+	background: inherit;
+}
+
+.pill[data-side="below"]::after {
+	inset-block-end: auto;
+	inset-block-start: -4px;
+}
+
+/* Apart from the selection, past the phone's own menu: it points at nothing. */
+.pill[data-side="apart"]::after {
+	content: none;
+}
+
+.pill:hover {
+	background: var(--semantic-color-background-fill-primary-hover);
+	transform: translateY(-2px);
+}
+
+.pill:active {
+	background: var(--semantic-color-background-fill-primary-active);
+	transform: scale(0.95);
+}
+
+.pill:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+/* The card: the quoted words, the message's field, and Add to chat. */
+.card {
+	position: fixed;
+	z-index: 1000;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	box-sizing: border-box;
+	padding: 12px;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	box-shadow: var(--semantic-shadow-popup);
+	transform-origin: 24px 0;
+	animation: drop 240ms cubic-bezier(0.34, 1.4, 0.64, 1);
+	transition: box-shadow 160ms ease;
+}
+
+.card[data-side="above"] {
+	transform-origin: 24px 100%;
+	animation-name: rise;
+}
+
+.card:focus-within {
+	box-shadow:
+		var(--semantic-shadow-popup),
+		0 0 0 3px var(--semantic-color-focus-halo);
+}
+
+.excerpt {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 8px 10px;
+	border-inline-start: 3px solid var(--semantic-color-background-fill-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-label);
+}
+
+.excerpt p {
+	margin: 0;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+
+.excerptMark {
+	flex: none;
+	margin-block-start: 1px;
+	color: var(--semantic-color-background-fill-primary);
+}
+
+.field {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 24px;
+	max-block-size: 160px;
+	padding: 2px 2px;
+	border: 0;
+	outline: 0;
+	resize: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	field-sizing: content;
+}
+
+.field::placeholder {
+	color: var(--semantic-color-text-secondary);
+}
+
+.foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.hint {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-label);
+	font-size: 12px;
+}
+
+.hint kbd {
+	min-inline-size: 18px;
+	padding: 0 5px;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: 5px;
+	background: var(--semantic-color-background-surface);
+	font: inherit;
+	font-size: 11px;
+	line-height: 17px;
+	text-align: center;
+}
+
+.key {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.key + .key {
+	margin-inline-start: 6px;
+}
+
+.add {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	block-size: 30px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+	font: var(--semantic-typography-ui-label);
+	font-weight: 600;
+	/* On a phone's narrow card the keys' hints wrap, not the button's words. */
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.add:hover {
+	background: var(--semantic-color-background-fill-primary-hover);
+	transform: translateY(-1px);
+}
+
+.add:active {
+	background: var(--semantic-color-background-fill-primary-active);
+	transform: scale(0.96);
+}
+
+.add:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+/* Under a diff's lines: among them, the rest below it. Not in the code's typeface. */
+.card[data-side="inside"] {
+	position: static;
+	z-index: auto;
+	margin: 6px 12px 10px;
+	box-shadow: none;
+	white-space: normal;
+	cursor: default;
+}
+
+/* While a sidebar or a sheet is over the page, or its place is out of sight. */
+.card[data-behind] {
+	visibility: hidden;
+}
+
+.cancel {
+	block-size: 30px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-label);
+	cursor: pointer;
+}
+
+.cancel:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+/* For a finger: buttons as high as a thumb needs, and text at 16px, below which an iPhone zooms into a field. */
+.card[data-finger] {
+	z-index: 1;
+	gap: 6px;
+	padding: 10px 10px 6px;
+	animation: none;
+}
+
+.card[data-finger] .excerpt p {
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.card[data-finger] .field {
+	max-block-size: 7.5em;
+	font-size: 16px;
+	line-height: 22px;
+}
+
+.card[data-finger] .foot {
+	justify-content: flex-end;
+}
+
+.card[data-finger] .cancel,
+.card[data-finger] .add {
+	block-size: 44px;
+	padding: 0 18px;
+	font: var(--semantic-typography-ui-primary);
+}
+
+.card[data-finger] .add {
+	font-weight: 600;
+}
+
+/* A quote went into a chat out of sight. */
+.told {
+	position: fixed;
+	inset-inline-start: 50%;
+	inset-block-end: calc(24px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+	z-index: 1;
+	translate: -50% 0;
+	padding: 10px 16px;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-label);
+	white-space: nowrap;
+	pointer-events: none;
+	animation: rise 220ms ease-out;
+}
+
+/* The bar over the Changes pane's bottom while files are picked there: how many, Quote and Clear. */
+.bar {
+	position: fixed;
+	z-index: 999;
+	translate: -50% 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	block-size: 40px;
+	padding: 0 5px 0 16px;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+	box-shadow: var(--semantic-shadow-popup);
+	white-space: nowrap;
+	animation: rise 220ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.barCount {
+	margin-inline-end: 6px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.barQuote,
+.barCommit,
+.barClear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	block-size: 30px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	font: var(--semantic-typography-ui-label);
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.barQuote {
+	padding: 0 14px 0 10px;
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+.barQuote:hover {
+	background: var(--semantic-color-background-fill-primary-hover);
+	transform: translateY(-1px);
+}
+
+.barQuote:active {
+	background: var(--semantic-color-background-fill-primary-active);
+	transform: scale(0.96);
+}
+
+.barCommit {
+	padding: 0 14px;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+}
+
+.barCommit:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	transform: translateY(-1px);
+}
+
+.barClear {
+	inline-size: 30px;
+	padding: 0;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+}
+
+.barClear:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.barQuote:focus-visible,
+.barCommit:focus-visible,
+.barClear:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+/* Send's menu while the card opens it to pick Queue (`pickQueue`): not seen, nor in the way of a pointer. */
+:global(html[data-quote-selection-queueing] [data-composer-send-menu]) {
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+
+/* The quoted words, kept marked while the card has the focus. */
+::highlight(jl-quote-selection) {
+	background-color: color-mix(in srgb, var(--semantic-color-background-fill-primary) 22%, transparent);
+}
+
+@keyframes pop {
+	from {
+		opacity: 0;
+		transform: scale(0.6) translateY(6px);
+	}
+}
+
+@keyframes drop {
+	from {
+		opacity: 0;
+		transform: scale(0.94) translateY(-6px);
+	}
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: scale(0.94) translateY(6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pill,
+	.card,
+	.add,
+	.bar,
+	.barQuote,
+	.barCommit,
+	.barClear {
+		animation: none;
+		transition: none;
+	}
+}

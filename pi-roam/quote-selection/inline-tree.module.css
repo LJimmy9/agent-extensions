@@ -1,0 +1,260 @@
+/*
+ * The Changes pane as one list (`inline-tree.ts`): the file tree with each file's diff under its row. The vcs plugin's
+ * list of cards is a grid, its cards the tree's file rows; a folder's element spans the rows of all it holds, so its
+ * row stays at the top until the folder ends. A folder's row stands over the one around it, a file's row below it.
+ */
+
+:global([data-vcs-diffs] > [data-quote-files-list]) {
+	--quote-files-row: 28px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
+	/* The keyboard goes as the eye does: the sections stand in the page in another order. */
+	reading-flow: grid-rows;
+}
+
+@media (width < 48rem), (pointer: coarse) {
+	:global([data-vcs-diffs] > [data-quote-files-list]) {
+		--quote-files-row: 40px;
+	}
+}
+
+/* A folder: over its files' rows, letting presses through but on its own row. */
+.folder {
+	z-index: calc(3 + var(--quote-files-depth, 0));
+	grid-column: 1;
+	pointer-events: none;
+}
+
+.folderRow {
+	position: sticky;
+	inset-block-start: 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: var(--quote-files-row);
+	padding: 0 8px;
+	padding-inline-start: min(25%, calc(8px + var(--quote-files-depth, 0) * 16px));
+	border: 0;
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-code-secondary);
+	text-align: start;
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+.folderRow:hover {
+	background:
+		linear-gradient(var(--semantic-color-background-fill-secondary-hover) 0 0),
+		var(--semantic-color-background-canvas);
+}
+
+.folderRow:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.folderRow svg {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	transition: rotate 120ms ease;
+}
+
+.folderRow[aria-expanded="true"] svg {
+	rotate: 90deg;
+}
+
+.folderName {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.folderCount {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* A file: its header is its row. */
+:global([data-quote-files-list] > [data-vcs-file]) {
+	grid-column: 1;
+	min-inline-size: 0;
+	border: 0;
+	border-radius: 0;
+	scroll-margin-block-start: var(--quote-files-row);
+}
+
+:global([data-quote-files-list] > [data-quote-files-away]) {
+	display: none;
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header) {
+	position: sticky;
+	z-index: 2;
+	inset-block-start: 0;
+	flex-wrap: nowrap;
+	gap: 6px;
+	box-sizing: border-box;
+	block-size: var(--quote-files-row);
+	padding: 0 8px;
+	padding-inline-start: min(25%, calc(8px + var(--quote-files-depth, 0) * 16px));
+	border: 0;
+	border-radius: 0;
+	background: var(--semantic-color-background-canvas);
+}
+
+:global([data-quote-files-list] > [data-quote-files-nested] > header) {
+	inset-block-start: var(--quote-files-row);
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header:hover) {
+	background:
+		linear-gradient(var(--semantic-color-background-fill-secondary-hover) 0 0),
+		var(--semantic-color-background-canvas);
+}
+
+:global([data-quote-files-list] > [data-quote-files-picked] > header),
+:global([data-quote-files-list] > [data-quote-files-picked] > header:hover) {
+	background:
+		linear-gradient(color-mix(in srgb, var(--semantic-color-background-fill-primary) 12%, transparent) 0 0),
+		var(--semantic-color-background-canvas);
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header:has(button[aria-expanded="true"])) {
+	box-shadow: 0 1px 0 var(--semantic-color-border-secondary);
+}
+
+:global([data-quote-files-list] > [data-vcs-file]:has(> header button[aria-expanded="true"])) {
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header > button[aria-expanded]) {
+	inline-size: 18px;
+	min-inline-size: 18px;
+	block-size: 18px;
+	min-block-size: 18px;
+	padding: 0;
+}
+
+/* The label's parts among the header's: the name, its comments, All lines, and its lines at the end, as in the tree. */
+:global([data-quote-files-list] > [data-vcs-file] > header > span:has(> [data-vcs-open-file])) {
+	display: contents;
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header [data-vcs-open-file]) {
+	flex: 0 1 auto;
+	inline-size: auto;
+	min-inline-size: 0;
+	min-block-size: 0;
+	margin-inline-end: auto;
+	font: var(--semantic-typography-code-secondary);
+}
+
+/* Its folder is the row above. */
+:global([data-quote-files-list] > [data-vcs-file] > header [data-vcs-open-file] > :not(:last-child)) {
+	display: none;
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header > span:has(> [data-vcs-whole])) {
+	margin: 0;
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header:has(button[aria-expanded="false"]) [data-vcs-whole]) {
+	display: none;
+}
+
+:global([data-quote-files-list] > [data-vcs-file] > header [data-vcs-open-file] + span) {
+	order: 1;
+}
+
+/* The navigator's tree is the list now. Without commits to pick, the navigator is its bar alone: how many files. */
+:global([data-quote-files-pane] [data-vcs-file-list]),
+:global([data-quote-files-pane="all"] [data-vcs-navigator] + *),
+:global([data-quote-files-pane="all"] [data-vcs-navigator] > [aria-hidden]) {
+	display: none;
+}
+
+:global([data-quote-files-pane="all"] [data-vcs-navigator]) {
+	display: flex;
+	padding-inline: 8px;
+	pointer-events: none;
+}
+
+:global([data-quote-files-pane="all"] nav:has(> [data-vcs-navigator])) {
+	flex: none;
+	border-inline-end: 0;
+}
+
+:global([data-quote-files-pane="all"] > :has(> nav > [data-vcs-navigator])) {
+	flex-direction: column;
+	gap: 0;
+}
+
+/*
+ * A narrow pane (its container; a phone held upright): deep folders stand in less, only a file's own row stays over its
+ * diff, and on an open one the name comes before how many lines changed.
+ */
+@container (width < 30rem) {
+	.folderRow,
+	:global([data-quote-files-list] > [data-vcs-file] > header),
+	:global([data-quote-files-list] > [data-vcs-file] > header [data-vcs-open-file]) {
+		font-size: 13px;
+	}
+
+	.folderRow {
+		position: static;
+		padding-inline-start: min(20%, calc(8px + var(--quote-files-depth, 0) * 10px));
+	}
+
+	:global([data-quote-files-list] > [data-vcs-file] > header) {
+		padding-inline-start: min(20%, calc(8px + var(--quote-files-depth, 0) * 10px));
+	}
+
+	:global([data-quote-files-list] > [data-quote-files-nested] > header) {
+		inset-block-start: 0;
+	}
+
+	:global([data-quote-files-list] > [data-vcs-file]) {
+		scroll-margin-block-start: 0;
+	}
+
+	:global(
+			[data-quote-files-list]
+			> [data-vcs-file]
+			> header:has(button[aria-expanded="true"])
+			[data-vcs-open-file]
+			+ span
+		) {
+		display: none;
+	}
+}
+
+/*
+ * A few words wide, beside the chat on a phone's side: the name shows, whatever else gives way. How many lines changed and
+ * All lines are for a wider pane; on an open file, so is the count of its comments, which stand in its diff.
+ */
+@container (width < 17rem) {
+	:global([data-quote-files-list] > [data-vcs-file] > header [data-vcs-open-file] + span),
+	:global(
+			[data-quote-files-list]
+			> [data-vcs-file]
+			> header:has(button[aria-expanded="true"])
+			[data-vcs-open-file]
+			~ span
+		),
+	:global([data-quote-files-list] > [data-vcs-file] > header > span:has(> [data-vcs-whole])) {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.folderRow svg {
+		transition: none;
+	}
+}

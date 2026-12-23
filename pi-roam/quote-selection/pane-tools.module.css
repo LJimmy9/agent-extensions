@@ -1,0 +1,11 @@
+/* The button in the Changes pane's head that folds all its files: its place lays it out among the head's tools, the
+ * size of the head's Refresh. */
+
+.place {
+	display: contents;
+}
+
+.tool {
+	min-inline-size: var(--semantic-dimension-size-medium);
+	min-block-size: var(--semantic-dimension-size-medium);
+}

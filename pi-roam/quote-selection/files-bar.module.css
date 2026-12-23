@@ -1,0 +1,140 @@
+/*
+ * The files' bar for a finger (`files-bar.tsx`): the last part of the pane's side, over its whole width (Pi ends the
+ * pane above the phone's own strip). Its buttons are 44 px to the finger; in a narrow pane the count gives way first.
+ */
+
+.bar {
+	/* Over what the lists hold (their sticky rows), under the commit card. */
+	position: relative;
+	z-index: 40;
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding: 6px 4px;
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	white-space: nowrap;
+	animation: rise 160ms ease-out;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* "12 selected"; where the word doesn't fit it wraps out of sight and the number stands alone. */
+.barCount {
+	flex: 1 1 0;
+	min-inline-size: 2ch;
+	block-size: 1lh;
+	padding-inline-start: 6px;
+	overflow: hidden;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: normal;
+}
+
+.barQuote,
+.barCommit,
+.barClear {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	box-sizing: border-box;
+	min-inline-size: 44px;
+	block-size: 44px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.barQuote {
+	padding-inline-start: 11px;
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+.barQuote:active {
+	background: var(--semantic-color-background-fill-primary-active);
+}
+
+.barCommit {
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+}
+
+.barClear {
+	padding: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+:is(.barCommit, .barClear):active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+:is(.barQuote, .barCommit, .barClear):focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 1px;
+}
+
+/* The pane (its container) of a small phone: the words alone. */
+@container (width < 22rem) {
+	.bar {
+		gap: 4px;
+	}
+
+	.barQuote,
+	.barCommit {
+		padding: 0 11px;
+	}
+
+	.barQuote svg {
+		display: none;
+	}
+
+	.barCount {
+		padding-inline-start: 4px;
+	}
+}
+
+/* A phone on its side shows the chat beside the pane, a few words wide: the count and Clear over the two others. */
+@container (width < 17rem) {
+	.bar {
+		flex-wrap: wrap;
+	}
+
+	.barCount {
+		flex-basis: calc(100% - 52px);
+	}
+
+	.barClear {
+		order: 1;
+	}
+
+	.barQuote,
+	.barCommit {
+		flex: 1 1 auto;
+		order: 2;
+	}
+}
+
+@keyframes rise {
+	from {
+		translate: 0 8px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bar {
+		animation: none;
+	}
+}
