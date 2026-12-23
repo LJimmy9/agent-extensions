@@ -6,6 +6,7 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | --- | --- | --- |
 | [autocompact](autocompact/README.md) | Summarizes a conversation's older messages at about 200,000 tokens, also on models that take far more | |
 | [clear](clear/README.md) | `/clear` in the message box: the agent starts fresh, the session stays | |
+| [model-viewer](model-viewer/README.md) | Shows 3D models (GLB, glTF, STL, OBJ, PLY, USDZ) in the File pane | Pi Roam 1.11 |
 | [neovim](neovim/README.md) | A real Neovim in a pane beside the chat | Neovim 0.13 or newer, macOS or Linux |
 | [quote-selection](quote-selection/README.md) | Select words in the chat or the Changes pane and quote them into your message | |
 | [resume-keyboard](resume-keyboard/README.md) | Keeps the message box right above a phone's keyboard, and the keyboard closed when you come back to Pi | a phone |
@@ -13,7 +14,7 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | [swipe-up](swipe-up/README.md) | Swipe up from the message box for a sheet of sessions and projects | a phone |
 | [turn-review](turn-review/README.md) | Shows under each answer what its turn changed and which tools it called, to look through and comment on | a git folder for the changed files |
 
-All of them need Pi Roam 1.10 or newer. A plugin's code runs in your Pi with access to all its data, so read it first.
+All of them need Pi Roam 1.10 or newer, some a later one as the table says. A plugin's code runs in your Pi with access to all its data, so read it first.
 
 ## Install all of them
 

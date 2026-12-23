@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.model-viewer",
+	"version": "0.1.0",
+	"title": "Model viewer",
+	"description": "Shows 3D models (GLB, glTF, STL, OBJ, PLY, USDZ) in the File pane: turn, zoom and move them, play their animations.",
+	"icon": "shapes",
+	"requires": ["pi.files"]
+}
