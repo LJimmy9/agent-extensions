@@ -27,12 +27,12 @@ export default defineFacet((host, self) => {
 			name: turnReviewPlugin.id("turns"),
 			hooks: [
 				hook(ToolTask, {
-					beforeTool: async (_call, api, context) => {
-						await book.begin(api.conversationId, context);
+					beforeTool: async (call, api, context) => {
+						await book.before(api.conversationId, call, context);
 						return undefined;
 					},
 				}),
-				hook(GenerationTask, { onRunEnd: (_end, api) => book.end(api.conversationId) }),
+				hook(GenerationTask, { onRunEnd: ({ first }, api) => book.end(api.conversationId, first) }),
 			],
 		}),
 	]);

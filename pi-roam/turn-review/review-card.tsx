@@ -242,7 +242,9 @@ function Loaded<T>(props: {
 function Files({ entry, held }: { readonly entry: number; readonly held: Reads }) {
 	return (
 		<Loaded entry={entry} load={(entry, ctx) => held.files({ entry }, ctx)}>
-			{(files: readonly ChangedFile[]) => files.map((file) => <FileRow file={file} key={file.path} />)}
+			{(files: readonly ChangedFile[]) =>
+				files.map((file, at) => <FileRow file={file} key={`${at} ${file.path}`} />)
+			}
 		</Loaded>
 	);
 }

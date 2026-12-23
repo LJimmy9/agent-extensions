@@ -85,9 +85,9 @@ it("runs no program that the repository names", async (t) => {
 	const before = await takeSnapshot(env, root, context);
 	assert.ok(before);
 	writeFileSync(join(root, "a.txt"), "other\n");
-	const files = await changesSince(env, before, context);
+	const since = await changesSince(env, before, context);
 	assert.deepEqual(
-		files?.map(({ path, status, added, removed }) => [path, status, added, removed]),
+		since?.files.map(({ path, status, added, removed }) => [path, status, added, removed]),
 		[["a.txt", "modified", 1, 1]],
 	);
 	rmSync(join(root, ".git/objects", blob.slice(0, 2), blob.slice(2)));
@@ -95,4 +95,23 @@ it("runs no program that the repository names", async (t) => {
 	await changesSince(env, before, context);
 	await dropSnapshot(env, before, context);
 	assert.deepEqual(names.filter((name) => existsSync(ran(name))), []);
+});
+
+it("tries again when a file goes while git reads the folder", async (t) => {
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "turn-review-test-")));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+	git("init", "-q");
+	const before = await takeSnapshot(env, root, context);
+	assert.ok(before);
+	// Reading the first file takes the last away.
+	git("config", "filter.taking.clean", "rm -f z.txt; cat");
+	writeFileSync(join(root, ".git/info/attributes"), "a.txt filter=taking\n");
+	for (const name of ["a.txt", "z.txt"]) writeFileSync(join(root, name), `${name}\n`);
+	const since = await changesSince(env, before, context);
+	await dropSnapshot(env, before, context);
+	assert.deepEqual(
+		since?.files.map(({ path }) => path),
+		["a.txt"],
+	);
 });

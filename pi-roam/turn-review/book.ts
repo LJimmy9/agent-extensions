@@ -1,7 +1,8 @@
 // What the plugin keeps of a conversation, in Durable's documents: its turns with their counts (`TurnsDoc`), and each
-// turn's changed files (`FilesDoc`, by its answer's entry). `TurnBook` writes them: the folder's state before a turn's
-// first tool call, and at the turn's end the turns that ended and what changed since. One thing at a time for each
-// conversation, so a turn's comparison is over before the next one's first tool runs.
+// turn's changed files (`FilesDoc`, by its answer's entry). `TurnBook` writes them: what was there before a turn's calls
+// (`StretchDoc`), and at the turn's end the turns that ended and what changed since. A subagent's calls count for its own
+// turn and for the one of the conversation that started it. One thing at a time for each conversation, so a turn's
+// comparison is over before the next call for it runs, whoever makes that.
 
 import { BACKGROUND_CONTEXT, type Context, reportError } from "@earendil-works/pi-roam/v1";
 import { conversationKey, type LocationInput } from "@earendil-works/pi-roam/v1/harness";
@@ -10,13 +11,17 @@ import {
 	defineDoc,
 	defineDocFamily,
 	type EntryId,
+	type ExecutionEnv,
+	LiveDoc,
 	type Observation,
 	type Observer,
 } from "@earendil-works/pi-roam/v1/worker";
 import type { OpenHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import type { ChangedFile, Turn, TurnCall } from "./own.ts";
 import { turnReviewPlugin } from "./plugin.ts";
-import { changesSince, dropSnapshot, type Snapshot, takeSnapshot } from "./snapshot.ts";
+import { repositoryOf, takeSnapshot } from "./snapshot.ts";
+import { changesOf, drop, type Stretch } from "./stretch.ts";
+import { FILE_MAX, FILES_MAX, heldAt, realPath, writtenBy } from "./touched.ts";
 import { callsIn, type EntryLike, readTurns } from "./turns.ts";
 
 /** A turn as kept, with its first entry. */
@@ -26,8 +31,6 @@ type Book = {
 	/** The turn still open: its first entry and calls so far, and the newest entry read. */
 	open: { first: number; calls: number; failed: number };
 	read: number;
-	/** The folder's state before the open turn's first tool call. */
-	before: { at: LocationInput; snapshot: Snapshot } | null;
 };
 
 /** The turns kept: the newest. */
@@ -40,7 +43,7 @@ const TurnsDoc = defineDoc<Book>({
 	scope: "conversation",
 	history: "latest",
 	fork: "initial",
-	initial: () => ({ items: [], open: { first: 0, calls: 0, failed: 0 }, read: 0, before: null }),
+	initial: () => ({ items: [], open: { first: 0, calls: 0, failed: 0 }, read: 0 }),
 	checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= 20,
 });
 
@@ -55,60 +58,117 @@ const FilesDoc = defineDocFamily<{ files: ChangedFile[] }, null>({
 	checkpointWhen: () => true,
 });
 
+/** What was there before the open turn's calls. */
+const StretchDoc = defineDoc<Stretch>({
+	kind: turnReviewPlugin.id("stretch"),
+	version: 1,
+	scope: "conversation",
+	history: "latest",
+	fork: "initial",
+	initial: () => ({ repositories: [], files: [], by: [] }),
+	checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= 20,
+});
+
 /** The turns of the conversations of one session's worker. */
 export class TurnBook {
 	readonly #harness: () => OpenHarness | undefined;
 	readonly #lines = new Map<ConversationId, Promise<unknown>>();
-	/** The conversations whose folder's state was taken, or tried, for the turn that is open. */
-	readonly #begun = new Set<ConversationId>();
+	/** The places, files and subagents each conversation's open turn has, or was tried with: nothing more to keep of. */
+	readonly #seen = new Map<ConversationId, Set<string>>();
 
 	constructor(harness: () => OpenHarness | undefined) {
 		this.#harness = harness;
 	}
 
-	/** Before a tool runs: the folder's state is kept, once a turn. Never fails: the tool runs whatever happens. */
-	async begin(id: ConversationId, context: Context): Promise<void> {
-		if (this.#begun.has(id)) return this.#settled(id);
-		this.#begun.add(id);
-		await this.#next(id, async (open) => {
-			const book = await open.durable.snapshot(TurnsDoc, id, context);
-			// A worker that started anew in the middle of a turn goes on with what it has.
-			if (book !== undefined && book.before !== null) return;
+	/**
+	 * Before `call` of conversation `id` runs: what is there is kept, for its open turn and for that of each conversation
+	 * above it. Never fails: the tool runs whatever happens.
+	 */
+	async before(id: ConversationId, call: Parameters<typeof writtenBy>[0], context: Context): Promise<void> {
+		await this.#try(async (open) => {
 			const at = await open.location(conversationKey(id), context);
 			const env = at === undefined ? undefined : await open.env(at, context);
 			if (at === undefined || env === undefined) return;
-			const snapshot = await takeSnapshot(env, at.folder, context);
-			if (snapshot === undefined) return;
-			await open.durable.commit(async (tx) => {
-				(await tx.doc(TurnsDoc, id)).before = { at: { machine: at.machine, folder: at.folder }, snapshot };
-			}, context);
+			const given = writtenBy(call);
+			const path = given === undefined ? undefined : await realPath(env, given, context);
+			const from = { by: id, at: { machine: at.machine, folder: at.folder }, env, path };
+			const all = [id, ...(await above(open, id, context))];
+			await Promise.all(all.map((one) => this.#next(one, (open) => this.#keep(open, one, from, context))));
 		});
 	}
 
-	/** A run ended: the turns it ended are counted, then compared with the folder's state before. */
-	async end(id: ConversationId): Promise<void> {
+	/** Keeps for conversation `id`'s open turn what a call is about to change, unless the turn has it. */
+	async #keep(
+		open: OpenHarness,
+		id: ConversationId,
+		{ by, at, env, path }: { by: ConversationId; at: LocationInput; env: ExecutionEnv; path: string | undefined },
+		context: Context,
+	): Promise<void> {
+		const seen = this.#seen.get(id) ?? new Set();
+		this.#seen.set(id, seen);
+		const [caller, place, file] = [`by ${by}`, `at ${at.machine} ${at.folder}`, `file ${at.machine} ${path}`];
+		if (seen.has(caller) && seen.has(place) && (path === undefined || seen.has(file))) return;
+		// A worker that started anew in the middle of a turn goes on with what is kept.
+		const kept = await open.durable.snapshot(StretchDoc, id, context);
+		const { repositories = [], files = [] } = kept ?? {};
+		const root = seen.has(place) ? undefined : await repositoryOf(env, at.folder, context);
+		const known = repositories.some((one) => one.at.machine === at.machine && one.snapshot.root === root);
+		const snapshot = root === undefined || known ? undefined : await takeSnapshot(env, root, context);
+		const named = path === undefined || files.some((one) => one.path === path && one.at.machine === at.machine);
+		const size = files.reduce((sum, { was }) => sum + (was.kind === "text" ? was.text.length : 0), 0);
+		const was = named ? undefined : await heldAt(env, path, Math.min(FILE_MAX, FILES_MAX - size), context);
+		await open.durable.commit(async (tx) => {
+			const doc = await tx.doc(StretchDoc, id);
+			if (by !== id && !doc.by.includes(by)) doc.by.push(by);
+			if (snapshot !== undefined) doc.repositories.push({ at, snapshot, files: files.length });
+			if (was !== undefined && path !== undefined) doc.files.push({ path, was, at });
+		}, context);
+		for (const one of path === undefined ? [caller, place] : [caller, place, file]) seen.add(one);
+	}
+
+	/**
+	 * A run ended, whose entries start at `first`: the turns it ended are counted, and the newest has what changed since
+	 * the one before. While a subagent works on, the next turn starts from what this one saw; else at its first call.
+	 */
+	async end(id: ConversationId, first: number | undefined): Promise<void> {
 		const context = BACKGROUND_CONTEXT;
 		await this.#next(id, async (open) => {
-			const newest = await this.#read(open, id, context);
+			const read = await this.#read(open, id, context);
+			const kept = await open.durable.snapshot(TurnsDoc, id, context);
+			// A page that opened just now may have read the answer in first.
+			const newest = read ?? kept?.items.findLast(({ entry }) => first !== undefined && entry >= first)?.entry;
 			// Stopped or failed: the turn goes on until an answer.
 			if (newest === undefined) return;
-			this.#begun.delete(id);
-			const before = (await open.durable.snapshot(TurnsDoc, id, context))?.before;
-			if (before == null) return;
-			const env = await open.env(before.at, context);
-			const files = env === undefined ? undefined : await changesSince(env, before.snapshot, context);
+			const stretch = await open.durable.snapshot(StretchDoc, id, context);
+			if (stretch === undefined) return;
+			this.#seen.delete(id);
+			// Asked before anything is read: one that starts after this waits with its first call until this is done.
+			const by: ConversationId[] = [];
+			for (const one of stretch.by)
+				if ((await open.durable.snapshot(LiveDoc, one, context))?.run !== undefined) by.push(one);
+			const busy = by.length > 0;
+			const compared = stretch.repositories.length + stretch.files.length > 0;
+			const home = await open.location(conversationKey(id), context);
+			const { files, next } = await changesOf(open, stretch, home, busy, context);
 			await open.durable.commit(async (tx) => {
-				if (files !== undefined && files.length > 0)
-					(await tx.doc(FilesDoc, id, String(newest), null)).files = files;
-				const book = await tx.doc(TurnsDoc, id);
-				book.before = null;
-				const turn = book.items.find((item) => item.entry === newest);
-				if (turn === undefined || files === undefined) return;
+				const doc = await tx.doc(StretchDoc, id);
+				doc.repositories = busy ? next.repositories : [];
+				doc.files = busy ? next.files : [];
+				doc.by = by;
+				if (!compared) return;
+				if (files.length > 0) (await tx.doc(FilesDoc, id, String(newest), null)).files = files;
+				const turn = (await tx.doc(TurnsDoc, id)).items.find((item) => item.entry === newest);
+				if (turn === undefined) return;
 				turn.files = files.length;
 				turn.added = files.reduce((sum, file) => sum + file.added, 0);
 				turn.removed = files.reduce((sum, file) => sum + file.removed, 0);
 			}, context);
-			if (env !== undefined) await dropSnapshot(env, before.snapshot, context);
+			const on = new Set(busy ? next.repositories.map(({ snapshot }) => snapshot.folder) : []);
+			await drop(
+				open,
+				stretch.repositories.filter(({ snapshot }) => !on.has(snapshot.folder)),
+				context,
+			);
 		});
 	}
 
@@ -160,25 +220,35 @@ export class TurnBook {
 		return ended.at(-1)?.entry;
 	}
 
-	/** `work` once all before it for `id` is done. A failure is reported, never thrown: the agent works on. */
+	/** `work` once all before it for `id` is done. */
 	#next(id: ConversationId, work: (open: OpenHarness) => Promise<void>): Promise<void> {
-		const before = this.#settled(id);
-		const now = before.then(async () => {
-			const open = this.#harness();
-			if (open === undefined || open.closing) return;
-			try {
-				await work(open);
-			} catch (error) {
-				if (!open.closing) reportError("jl.turn-review", error);
-			}
-		});
+		const now = (this.#lines.get(id) ?? Promise.resolve()).then(() => this.#try(work));
 		this.#lines.set(id, now);
 		return now;
 	}
 
-	async #settled(id: ConversationId): Promise<void> {
-		await this.#lines.get(id);
+	/** `work`, whose failure is reported, never thrown: the agent works on. */
+	async #try(work: (open: OpenHarness) => Promise<void>): Promise<void> {
+		const open = this.#harness();
+		if (open === undefined || open.closing) return;
+		try {
+			await work(open);
+		} catch (error) {
+			if (!open.closing) reportError("jl.turn-review", error);
+		}
 	}
+}
+
+/** The conversations that started `id`, a subagent's: the one that did, the one that started that, and so on. */
+async function above(open: OpenHarness, id: ConversationId, context: Context): Promise<ConversationId[]> {
+	return open.durable.commit(async (tx) => {
+		const found: ConversationId[] = [];
+		for (let one = await tx.conversation(id); one?.owner !== undefined; ) {
+			found.push(one.owner.conversationId);
+			one = await tx.conversation(one.owner.conversationId);
+		}
+		return found;
+	}, context);
 }
 
 /** The entries of conversation `id` from `first` to `last`, oldest first. */

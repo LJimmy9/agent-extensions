@@ -21,7 +21,8 @@ const Count = int({ min: 0 });
 
 /**
  * A turn: all since the answer before, by its answer (its entry and its message's time). `files`: how many files
- * changed; `null` where nothing was compared (no git repository, a turn from before the plugin).
+ * changed; `null` where nothing was compared (outside a git repository without an `edit` or `write`, a turn from before
+ * the plugin).
  */
 export const Turn = obj({
 	entry: Count,
@@ -34,7 +35,10 @@ export const Turn = obj({
 });
 export type Turn = Static<typeof Turn>;
 
-/** A file a turn changed. `patch` is its unified diff; empty with `cut` set where it is too long to keep. */
+/**
+ * A file a turn changed. `path` counts from the repository, else the folder worked in; a file outside has its whole
+ * path. `patch` is its unified diff; empty with `cut` set where it is too long to keep.
+ */
 export const ChangedFile = obj({
 	path: str(),
 	previous: union([str(), nul()]),

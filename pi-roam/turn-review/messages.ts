@@ -24,7 +24,7 @@ export const messages = turnReviewPlugin.messages({
 		retry: "Try again",
 		nothing: "Nothing is kept of this turn.",
 		noText: "No text to show.",
-		tooLong: "Too long to show here. The Changes pane has it while it is not committed.",
+		tooLong: "Too long to show here. In a git repository, the Changes pane has it while it is not committed.",
 		showLines: (count: number) => `Show ${count} lines`,
 		script: (count: number) => `script, ${calls(count)}`,
 		returned: "What it returned",
@@ -55,7 +55,8 @@ export const messages = turnReviewPlugin.messages({
 		retry: "Noch einmal versuchen",
 		nothing: "Von dieser Runde ist nichts aufbewahrt.",
 		noText: "Kein Text zum Anzeigen.",
-		tooLong: "Zu lang, um es hier zu zeigen. Der Changes-Bereich hat es, solange es nicht committet ist.",
+		tooLong:
+			"Zu lang, um es hier zu zeigen. In einem Git-Repository hat es der Changes-Bereich, solange es nicht committet ist.",
 		showLines: (count: number) => `${count} Zeilen zeigen`,
 		script: (count: number) => `Skript, ${aufrufe(count)}`,
 		returned: "Was es zurückgab",
