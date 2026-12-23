@@ -422,6 +422,23 @@
 	outline-offset: 2px;
 }
 
+/* Worked by touch, where the pane has no place for the bar of its own (`files-bar.module.css`): as high as a thumb needs. */
+@media (pointer: coarse) {
+	.bar {
+		block-size: 54px;
+	}
+
+	.barQuote,
+	.barCommit,
+	.barClear {
+		block-size: 44px;
+	}
+
+	.barClear {
+		inline-size: 44px;
+	}
+}
+
 /* Send's menu while the card opens it to pick Queue (`pickQueue`): not seen, nor in the way of a pointer. */
 :global(html[data-quote-selection-queueing] [data-composer-send-menu]) {
 	opacity: 0 !important;

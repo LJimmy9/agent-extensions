@@ -9,7 +9,7 @@
 
 ### Changed
 
-- One small reply card everywhere, by mouse or touch, in the chat and Changes. It opens right under what is quoted, in a diff between its lines. By touch it no longer takes the message box's place.
+- One small reply card everywhere, by mouse or touch, in the chat and Changes. It opens right under what is quoted, by mouse in a diff between its lines. By touch it no longer takes the message box's place.
 - Add to chat is now Add to message. It leaves the message box without the focus, so several quotes can be collected.
 - In a narrow Changes pane folders stand in less, only a file's own row stays over its diff, and an open file's name comes before its counts. Rows are 40 px high for a finger.
 - For a finger a file's check takes a press over its row's whole height: beside the small box one did nothing, or opened the diff.
@@ -19,6 +19,9 @@
 
 ### Fixed
 
+- On a phone the card for lines of a diff no longer stays under the keyboard, nor reaches past the screen's side: it lies over the page, as in the chat, and moves up as the keyboard comes.
+- With a phone on its side, or a long draft, the card's field and buttons stay above the keyboard.
+- The buttons of the bar over picked files are thumb-sized in Pi's own Changes pane too.
 - Worked by touch, what is written in the card is kept like a draft: it is there again after another session or tab, a turned phone, a reload or a plugin's update, and with the quote in the draft should the card fail.
 - Files quoted while a card with words waits: that quote and its words go to the draft first, not lost.
 - A tap that picks a file no longer presses what the pick brings under the finger, nor does a double tap. The row picked stays in sight above the bar, on a phone's side too.

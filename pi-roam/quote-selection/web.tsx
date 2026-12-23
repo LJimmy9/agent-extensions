@@ -18,8 +18,8 @@
 // as the finger lifts, whatever the phone does to the selection then. A phone shows Changes in the chat's place, so there
 // the pill quotes into the chat behind it (`composerFor`), and the person stays in Changes.
 //
-// The card is one everywhere: under a diff's lines it stands among them and the rest moves down (`noteHost`), else it
-// floats below the words. What it holds is kept as a draft is (`kept-note.ts`): it is there while its note is, whatever
+// The card is one everywhere: under a diff's lines it stands among them and the rest moves down (`noteHost`), else, and
+// always by touch, it floats below the words: over the page it can keep clear of the keyboard, whatever scrolls. What it holds is kept as a draft is (`kept-note.ts`): it is there while its note is, whatever
 // draws the page anew. Adding never takes the focus to the message box: several quotes are collected, one by one.
 //
 // Another plugin can have a part of its own quoted from (`REGION`), and offer lines a person picked there (`PICKED`).
@@ -64,7 +64,7 @@ import { ignoreSecondTap, OPENING_MS, spotBefore } from "./second-tap.ts";
 import styles from "./selection-quote.module.css";
 import type { Then } from "./then.ts";
 import { touch } from "./touch.ts";
-import { type Box, pickPlace, TOUCH_PILL, touchPlace } from "./touch-place.ts";
+import { type Box, cardTop, pickPlace, TOUCH_PILL, touchPlace } from "./touch-place.ts";
 
 export default defineFacet((_host, self) => {
 	composerPart(self, { slot: "controls", part: quoteSelectionPlugin.id("quote"), component: SelectionQuote });
@@ -361,7 +361,9 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 		// One with words waits already (files are quoted while it does): it goes to the draft first.
 		const waiting = note.read();
 		if (waiting !== null && waiting.message.trim() !== "" && !move(waiting.message)) return;
-		const host = from.kind === "text" && region.kind !== "transcript" ? noteHost(marks) : undefined;
+		// By touch never among the lines: the keyboard, up only after the focus, would cover it there.
+		const among = from.kind === "text" && region.kind !== "transcript" && !touch();
+		const host = among ? noteHost(marks) : undefined;
 		note.set({ markdown, excerpt, message: "" });
 		shownFor.current = note;
 		setBehind(false);
@@ -921,8 +923,8 @@ function offered(mark: Element | null, picked: Range | undefined): Shown {
 
 /**
  * The card's place over the page: right below the quoted words, lined up with them; above them where there is no room
- * below. For picked files, where their bar stands, over the pane's bottom. Worked by touch, wholly in sight above the
- * keyboard, over the words where it must; so also with no words to stand at (`from`), at the foot.
+ * below. For picked files, where their bar stands, over the pane's bottom. Worked by touch, in sight above the keyboard,
+ * over the words where it must (`cardTop`); so also with no words to stand at (`from`), at the foot.
  */
 function cardPlace(from: From | undefined, region: Region, mark: Element | null): CardPlace {
 	const bounds = region.element.getBoundingClientRect();
@@ -936,9 +938,9 @@ function cardPlace(from: From | undefined, region: Region, mark: Element | null)
 			return { left: middle, width, bottom: window.innerHeight - bounds.bottom + BAR_GAP };
 		const visible = visibleOf(region, mark);
 		const height = document.querySelector("[data-quote-card]")?.getBoundingClientRect().height ?? CARD_ROOM;
-		const lowest = visible.bottom - height - GAP;
-		const top = Math.max(visible.top + GAP, last === undefined ? lowest : Math.min(last.bottom + GAP, lowest));
-		return { left: middle, width, top };
+		const view = window.visualViewport;
+		const floor = (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight);
+		return { left: middle, width, top: cardTop({ under: last?.bottom, visible, floor, height }) };
 	}
 	const start = Math.min(...rects.map((rect) => rect.left));
 	const left = Math.min(Math.max(start - 12, bounds.left + 12), bounds.right - width - 12);
