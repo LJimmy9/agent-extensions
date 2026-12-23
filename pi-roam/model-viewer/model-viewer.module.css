@@ -44,9 +44,9 @@
 }
 
 .stage[data-held] {
-	outline: 2px solid var(--semantic-color-border-focus, currentColor);
-	outline-offset: -2px;
-	border-radius: var(--semantic-dimension-radius-small, 6px);
+	outline: 1px solid var(--semantic-color-border-information);
+	outline-offset: -1px;
+	border-radius: var(--semantic-dimension-radius-small);
 }
 
 .press {
@@ -68,7 +68,7 @@
 }
 
 .stage canvas:focus-visible {
-	outline: 2px solid var(--semantic-color-border-focus, currentColor);
+	outline: 2px solid var(--semantic-color-focus-ring);
 	outline-offset: -2px;
 }
 
@@ -101,7 +101,7 @@
 	max-inline-size: 40%;
 	min-block-size: var(--semantic-dimension-size-small);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small, 6px);
+	border-radius: var(--semantic-dimension-radius-small);
 	background: transparent;
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
