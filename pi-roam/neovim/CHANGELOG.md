@@ -7,6 +7,10 @@
 - Searching a folder no longer starts programs that its git repository names. Before, a repository from somebody else could run a program of its choice when you opened "Files changed in git", or the file list on a machine without `rg` and `fd`. Changes inside a submodule's files are no longer listed, and a filter that only this repository sets up is not applied.
 - A file no longer sets editor options through a modeline (`vim: set …` in its text).
 
+### Fixed
+
+- Several Neovims that start at the same moment no longer fail to make their folders (`E739`).
+
 ## [0.1.1]
 
 ### Fixed
