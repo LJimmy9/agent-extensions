@@ -1,11 +1,12 @@
-// The plugin's texts people read: the Quote pill, the mark a quote of the Changes pane puts after lines of a file as it
-// was before the change, the Changes pane's file checks with the bar that quotes the files picked, and the button in its
-// head that expands or collapses all its files.
+// The plugin's texts people read: the Quote pill, what says that a draft out of sight took a quote, the mark a quote of
+// the Changes pane puts after lines of a file as it was before the change, the Changes pane's file checks with the bar
+// that quotes the files picked, and the button in its head that expands or collapses all its files.
 
 import { quoteSelectionPlugin } from "./plugin.ts";
 
 export const messages = quoteSelectionPlugin.messages({
 	en: {
+		added: "Added to message",
 		quote: "Quote",
 		quoteLines: (count: number) => (count === 1 ? "Quote 1 line" : `Quote ${count} lines`),
 		beforeChange: "(before the change)",
@@ -22,6 +23,7 @@ export const messages = quoteSelectionPlugin.messages({
 		collapseAll: "Collapse all",
 	},
 	de: {
+		added: "Zur Nachricht hinzugefügt",
 		quote: "Zitieren",
 		quoteLines: (count: number) => (count === 1 ? "1 Zeile zitieren" : `${count} Zeilen zitieren`),
 		beforeChange: "(vor der Änderung)",

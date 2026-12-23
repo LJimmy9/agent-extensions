@@ -16,12 +16,12 @@
 // A selection made with a finger has the phone's own menu and handles around it: its pill stands below them
 // (`touch-place.ts`), follows the selection alone (a phone tells no page of a finger on a handle), and quotes as the
 // finger lifts, whatever the phone does to the selection then: the focus given in that tap brings the keyboard. A phone
-// shows Changes in the chat's place, so there the pill quotes into the chat behind it (`composerFor`), which comes to the
-// front.
+// shows Changes in the chat's place, so there the pill adds the quote to the end of the draft behind it (`composerFor`),
+// says so for a moment, and Changes stays in front: several quotes are collected before the chat is opened.
 //
 // Another plugin can have a part of its own quoted from (`REGION`), and offer lines a person picked there (`PICKED`).
 
-import { Composer } from "@earendil-works/elanor-react";
+import { announce, Composer } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { pageHold, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
@@ -35,7 +35,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import { changesQuote, type DiffWords } from "./diff-markdown.ts";
 import {
 	FilePicksHold,
@@ -53,7 +53,7 @@ import { PaneToolsHold } from "./pane-tools.tsx";
 import { CHANGES, COMMIT_ASKED, COMMIT_MARK, FRAME, PICKED, PICKED_IN, QUOTED, REGION } from "./places.ts";
 import { quoteSelectionPlugin } from "./plugin.ts";
 import { FormatQuoteIcon } from "./quote-icon.tsx";
-import { blockquote, selectionMarkdown } from "./quote-markdown.ts";
+import { blockquote, gapAfter, selectionMarkdown } from "./quote-markdown.ts";
 import { ignoreSecondTap, PILL_MS, spotBefore } from "./second-tap.ts";
 import styles from "./selection-quote.module.css";
 import { touch } from "./touch.ts";
@@ -104,6 +104,10 @@ const SETTLE_MS = 250;
 const SETTLE_AGAIN_MS = 700;
 const AGAIN_MS = 2500;
 
+/** How long (ms) a quote added to a draft out of sight is told of, and how close (px) to the sides that may be centred. */
+const TOLD_MS = 1800;
+const TOLD_SIDE = 100;
+
 /** The composer's part: a mark where the composer is, and the pill beside a selection in its transcript. */
 export function SelectionQuote({ where }: ComposerButtonProps) {
 	const { t } = useMessages(messages);
@@ -118,11 +122,19 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 	const picked = useRef<Range>(undefined);
 	const tabs = useSessionTabs();
 	const tab = tabs?.shown;
+	// Where a quote was just added to a draft out of sight.
+	const [told, setTold] = useState<{ readonly x: number; readonly y: number }>();
+	useEffect(() => {
+		if (told === undefined) return;
+		const timer = setTimeout(() => setTold(undefined), TOLD_MS);
+		return () => clearTimeout(timer);
+	}, [told]);
 	const again = useRef<() => void>(undefined);
 	// Another tab came to the front: what showed over the one before goes with it.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `tab` is when, not what.
 	useEffect(() => {
 		again.current?.();
+		setTold(undefined);
 		// The files' bar goes by what is in sight now.
 		setLayout((count) => count + 1);
 	}, [tab]);
@@ -248,27 +260,25 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 		};
 	}, []);
 	/**
-	 * Puts `markdown` as a quote where the draft's caret is and the caret under it, as Pi's own Quote does, in the press this
-	 * is called in: a phone's keyboard comes only then. A chat behind Changes comes to the front first. Whether the draft took it.
+	 * Puts `markdown` as a quote where the draft's caret is, as Pi's own Quote does; behind Changes, where nobody sees the
+	 * caret, at the draft's end, after the quotes put there before. Whether the draft took it.
 	 */
-	const quote = (markdown: string): boolean => {
-		if (markdown === "" || !draft.insert(`${blockquote(markdown)}\n\n`, { startLine: true })) return false;
-		const write = () => draft.focus({ at: "caret" });
+	const insert = (markdown: string, behind: boolean): boolean => {
+		if (markdown === "") return false;
+		const text = `${blockquote(markdown)}\n\n`;
+		if (!behind) return draft.insert(text, { startLine: true });
+		return draft.insert(`${gapAfter(draft.getValue())}${text}`, { at: "end" });
+	};
+	/** Whether the message box is out of sight: a phone shows Changes in the chat's place. */
+	const isBehind = () => {
 		const scope = scopeOf(mark.current);
-		if (scope === null || tabs === undefined || shows(scope)) {
-			write();
-			return true;
-		}
-		const pane =
-			scope.closest("[data-coding-view]")?.getAttribute("data-coding-view") ??
-			tabs.views.find((view) => view.kind === "transcript")?.pane;
-		const view = tabs.views.find((one) => one.pane === pane);
-		if (view === undefined) return true;
-		// Drawn at once: a field out of sight takes no focus.
-		flushSync(() => tabs.show(view.pane));
-		if (shows(scope)) write();
-		else whenShown(scope, write);
-		return true;
+		return scope !== null && !shows(scope);
+	};
+	/** Says for a moment, in the place of the pressed button at `box`, that a draft out of sight took the quote. */
+	const tell = (box: DOMRect) => {
+		const x = Math.min(Math.max(box.left + box.width / 2, TOLD_SIDE), window.innerWidth - TOLD_SIDE);
+		setTold({ x, y: box.top + box.height / 2 });
+		announce(t("added"), document.body);
 	};
 	/** Quotes the words the pill `pill` stands at. */
 	const press = (pill: Element) => {
@@ -276,13 +286,18 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 		const { finger, range, region } = shown;
 		const words: DiffWords = { before: t("beforeChange") };
 		const markdown = region.kind === "transcript" ? selectionMarkdown(range) : changesQuote(range, words);
+		const behind = isBehind();
+		// Not taken, the selection stays to try again.
+		if (!insert(markdown, behind)) return;
 		// The phone's menu and handles go with the selection.
 		document.getSelection()?.removeAllRanges();
-		// The second of a double tap would be a tap beside the message box, which takes the keyboard away.
+		// The second of a double tap would land on what stands there next: beside the message box it takes the keyboard away.
 		if (finger || touch()) ignoreSecondTap(spotBefore(pill), PILL_MS);
-		setShown(NONE);
-		if (!quote(markdown)) return;
 		picked.current = undefined;
+		setShown(NONE);
+		if (behind) tell(pill.getBoundingClientRect());
+		// In the press: a phone's keyboard comes only for a focus given then.
+		else draft.focus({ at: "caret" });
 		region.element.dispatchEvent(new CustomEvent(QUOTED));
 	};
 	/**
@@ -296,10 +311,16 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 		event.preventDefault();
 		if (holds(event.currentTarget.getBoundingClientRect(), touch.clientX, touch.clientY)) press(event.currentTarget);
 	};
-	/** Quotes the files picked in `pane` as a list of their paths; then they are no longer picked. */
-	const quoteFiles = (pane: Element) => {
+	/** Quotes the files picked in `pane` as a list of their paths, by the button at `box`; then they are no longer picked. */
+	const quoteFiles = (pane: Element, box: DOMRect) => {
 		const paths = pickedInOrder(pane);
-		if (paths.length > 0 && quote(filesMarkdown(pane, paths))) setPicks(pane, new Set());
+		const behind = isBehind();
+		if (paths.length === 0 || !insert(filesMarkdown(pane, paths), behind)) return;
+		setPicks(pane, new Set());
+		// The bar is gone with the picks: the second of a double tap would press the row under it.
+		if (behind) ignoreSecondTap({ box, rises: 0 }, PILL_MS);
+		if (behind) tell(box);
+		else draft.focus({ at: "caret" });
 	};
 	let popup: ReactNode = null;
 	if (shown.kind === "offer") {
@@ -343,7 +364,7 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 								committer.dispatchEvent(new CustomEvent(COMMIT_ASKED, { detail: { paths } }));
 							}
 				}
-				onQuote={() => quoteFiles(pickedPane)}
+				onQuote={(box) => quoteFiles(pickedPane, box)}
 				pane={pickedPane}
 			/>
 		);
@@ -352,6 +373,20 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 			<span className={styles.mark} data-quote-selection-mark="" hidden ref={mark} />
 			{popup === null ? null : createPortal(popup, document.body)}
 			{bar}
+			{told === undefined || shown.kind === "offer"
+				? null
+				: createPortal(
+						// Said to a screen reader by `announce`.
+						<div
+							aria-hidden="true"
+							className={styles.told}
+							data-quote-told=""
+							style={{ left: told.x, top: told.y }}
+						>
+							{t("added")}
+						</div>,
+						document.body,
+					)}
 		</>
 	);
 }
@@ -382,17 +417,6 @@ let byFinger = false;
 /** Whether this device has a touch screen and nothing finer: what a selection is made with before any press. */
 function fingersOnly(): boolean {
 	return matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-}
-
-/** How many frames a tab gets at most to come to the front. */
-const SHOW_FRAMES = 60;
-
-/** Runs `then` once `element` shows; never where it doesn't come to. */
-function whenShown(element: Element, then: () => void, frames = SHOW_FRAMES): void {
-	requestAnimationFrame(() => {
-		if (shows(element)) then();
-		else if (frames > 0) whenShown(element, then, frames - 1);
-	});
 }
 
 /** Where `range` is quoted from by the composer at `mark`: its own transcript, or a Changes pane quoting into it. */

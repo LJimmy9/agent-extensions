@@ -3,13 +3,13 @@
 ### Added
 
 - Other plugins' parts can be quoted from, and offer whole lines picked by a tap.
-- On a phone, Quote in the Changes tab: the quote goes into the message box of the chat behind it, which comes to the front.
+- On a phone, Quote in the Changes tab: the quote goes to the end of the message in the chat behind it and Changes stays in front, so several can be collected. "Added to message" shows for a moment, and a screen reader says it.
 - In the changes plugin's All files: checks with their own picks, Quote, and text of a file quoted with its path and lines. Collapse all closes every folder and file there; there is no Expand all, which would read the whole folder.
 - On a phone, the bar for picked files, with Quote and Commit, at the foot of the Changes tab.
 
 ### Changed
 
-- Quote puts the words into the message box itself, with the caret under them, by mouse or touch, in the chat and Changes: write there, with its mentions, files, Send and Queue. On a phone it opens the keyboard, with the message box above it.
+- Quote puts the words into the message box itself, with the caret under them, by mouse or touch, in the chat and Changes: write there, with its mentions, files, Send and Queue. In a phone's chat it opens the keyboard, with the message box above it.
 - In a narrow Changes pane folders stand in less, only a file's own row stays over its diff, and an open file's name comes before its counts. Rows are 40 px high for a finger.
 - For a finger a file's check takes a press over its row's whole height: beside the small box one did nothing, or opened the diff.
 - For text selected with a finger the Quote button is thumb-sized and stands below the selection, clear of the phone's own menu and handles, which covered it above. It follows the handles, and no longer waits for the finger's lifting, which a phone may not tell. It hides under the sidebar, sheets and menus.

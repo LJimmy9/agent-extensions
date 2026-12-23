@@ -16,7 +16,7 @@ A phone draws its own menu (Copy, Look Up, …) around text selected with a fing
 
 A tap on the pill puts the quote into the message box and opens the phone's keyboard, with the message box above it.
 
-There the Changes tab stands in the chat's place: Quote brings the chat to the front, to write there. The Changes tab takes you back to where you were.
+There the Changes tab stands in the chat's place. Quote then adds to the end of the message and leaves you in Changes, where you were: no keyboard, no other tab. **Added to message** shows for a moment where you pressed, and a screen reader says it. So you can collect several quotes, lines and files alike, and find them all in the message box, in order, when you go to Chat.
 
 ### In the Changes pane
 
@@ -39,7 +39,7 @@ The same pill shows for anything you select in a session's **Changes** pane (the
 - A comment or a note between the lines is quoted as its Markdown between the code; a file's header beside its lines is left out (the label names the file), a file's path alone quotes as a code span. Across files, each file's lines come under their own label.
 - Text you are typing (a comment's draft) is never offered.
 
-The Changes pane quotes into a composer shown in the same session frame: the one of the conversation you last pressed or typed in (the main chat, or a subagent's pane), else the main conversation's. With the chat not shown (its tab hidden behind Changes), a selection made with a finger quotes into the chat behind it, which comes to the front ("On a phone", above); one made with a mouse gets no pill.
+The Changes pane quotes into a composer shown in the same session frame: the one of the conversation you last pressed or typed in (the main chat, or a subagent's pane), else the main conversation's. With the chat not shown (its tab hidden behind Changes), a selection made with a finger quotes into the chat behind it ("On a phone", above); one made with a mouse gets no pill.
 
 ### The Changes pane as one list
 
@@ -73,7 +73,7 @@ With that changes plugin showing uncommitted changes, the bar has **Commit** too
 
 Once quoted or committed, the files are no longer picked. The picks last while the pane does (not across a reload). The bar shows from the same composer the pane quotes into (below). With a mouse and no chat beside the pane there is none.
 
-With the changes plugin and worked by touch, on a phone say, the bar is the last line of the pane (in Pi's own pane it floats, as for a mouse), with buttons for a thumb in both; the list ends above it. It shows with the chat behind Changes, too. **Quote** brings the chat to the front with the files in its message box. **Commit** opens the changes plugin's card right above the keyboard. A press that picks a file presses nothing else, whatever it brings under the finger, the second of a double tap included; a row picked at the pane's foot scrolls clear of the bar. For a finger a check is as high as its row and 40 px wide. A drag held over the bar goes on down the list.
+With the changes plugin and worked by touch, on a phone say, the bar is the last line of the pane (in Pi's own pane it floats, as for a mouse), with buttons for a thumb in both; the list ends above it. It shows with the chat behind Changes, too. **Quote** adds the files to the message behind and stays in Changes, as above. **Commit** opens the changes plugin's card right above the keyboard. A press that picks a file presses nothing else, whatever it brings under the finger, the second of a double tap included; a row picked at the pane's foot scrolls clear of the bar. For a finger a check is as high as its row and 40 px wide. A drag held over the bar goes on down the list.
 
 The button shows only where you may write: it is a part of the composer (`ComposerParts`, slot `controls`, drawing nothing beside Send), and quotes into the composer that stands with the transcript the selection is in.
 
@@ -98,7 +98,7 @@ For the Changes pane, every composer's part puts a mark (`data-quote-selection-m
 
 A selection made with a finger (the last pointer pressed was no mouse) is followed by `selectionchange` alone, at rest for a moment before its pill shows: a phone may send no word of the finger lifting off a long press, and none of a handle's drag. It quotes as the finger lifts off the pill (`touchend`, its click held back): iOS gives no click for a tap on selected text, and may drop the selection first.
 
-The quote goes in through Elanor's `ComposerActions` (`insert` with `startLine`, then `focus`), what `ComposerHandle.quote` does for a selection; that handle goes to the composer's own view alone. The focus is given in the tap, as a phone's keyboard comes only then. For a chat behind Changes, `useSessionTabs().show` runs under `flushSync` first: a field out of sight takes no focus. Keeping the message box above the keyboard is Pi's and the resume-keyboard plugin's part.
+The quote goes in through Elanor's `ComposerActions` (`insert` with `startLine`, then `focus`), what `ComposerHandle.quote` does for a selection; that handle goes to the composer's own view alone. The focus is given in the tap, as a phone's keyboard comes only then. For a message box out of sight behind Changes it is inserted at the draft's end (`at: "end"`), parted from what is there by a blank line (`gapAfter`, tested in `test/`), with no focus; Elanor's `announce` says it was added. Keeping the message box above the keyboard is Pi's and the resume-keyboard plugin's part.
 
 ### For another plugin's part
 

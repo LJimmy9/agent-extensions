@@ -28,7 +28,8 @@ const NEAR = 24;
 export function FilesBar(props: {
 	readonly pane: Element;
 	readonly count: number;
-	readonly onQuote: () => void;
+	/** Told where its button stands. */
+	readonly onQuote: (box: DOMRect) => void;
 	/** None where the pane can't commit: Pi's own, the folder's files, or one showing commits. */
 	readonly onCommit: (() => void) | undefined;
 	readonly onClear: () => void;
@@ -88,7 +89,15 @@ export function FilesBar(props: {
 			style={style}
 		>
 			<span className={styles.barCount}>{t(docked ? "picked" : "filesPicked", count)}</span>
-			<button className={styles.barQuote} onClick={press(onQuote)} title={t("quoteFiles")} type="button">
+			<button
+				className={styles.barQuote}
+				onClick={(event) => {
+					const box = event.currentTarget.getBoundingClientRect();
+					press(() => onQuote(box))(event);
+				}}
+				title={t("quoteFiles")}
+				type="button"
+			>
 				<FormatQuoteIcon size={size} />
 				<span>{t("quote")}</span>
 			</button>

@@ -95,6 +95,21 @@
 	outline-offset: 2px;
 }
 
+/* For a moment in the pressed button's place: a draft out of sight took the quote. It takes no press. */
+.told {
+	position: fixed;
+	z-index: 1000;
+	translate: -50% -50%;
+	padding: 8px 14px;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-label);
+	white-space: nowrap;
+	pointer-events: none;
+	animation: rise 220ms ease-out;
+}
+
 /* The bar over the Changes pane's bottom while files are picked there: how many, Quote and Clear. */
 .bar {
 	position: fixed;

@@ -60,6 +60,15 @@ export function blockquote(markdown: string): string {
 		.join("\n");
 }
 
+/** What parts a new paragraph from `value`, a draft it goes to the end of: a blank line, less the breaks already there. */
+export function gapAfter(value: readonly unknown[]): string {
+	const last = value.findLastIndex((part) => typeof part !== "string" || part.trim() !== "");
+	if (last === -1) return "";
+	const tail = value.slice(typeof value[last] === "string" ? last : last + 1).join("");
+	const breaks = /\s*$/.exec(tail)?.[0].split("\n").length ?? 1;
+	return "\n".repeat(Math.max(0, 3 - breaks));
+}
+
 function elementOf(node: Node): Element | null {
 	return node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
 }
