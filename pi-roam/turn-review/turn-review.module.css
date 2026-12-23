@@ -1,0 +1,571 @@
+/* The counts under an answer, and the review card over the message box. */
+
+[data-turn-review-counts] {
+	display: contents;
+}
+
+/* Pi widens what stands in this row for a finger with a box over it: the counts have their own. */
+[data-transcript-answer-foot] > div > span[data-turn-review-counts]::before,
+[data-transcript-answer-foot] > div > span[data-turn-review-counts]::after {
+	content: none;
+}
+
+/* Small as the row's icons are, a thumb's target around each. */
+.count {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 6px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.count svg {
+	inline-size: 1.25em;
+	block-size: 1.25em;
+}
+
+.count::after {
+	content: "";
+	position: absolute;
+	inset-inline: -2px;
+	inset-block: 50% auto;
+	block-size: 44px;
+	translate: 0 -50%;
+}
+
+.count:hover,
+.count[aria-expanded="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.lines {
+	flex: none;
+	display: inline-flex;
+	gap: 5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.added {
+	color: var(--semantic-color-text-positive);
+}
+
+.removed {
+	color: var(--semantic-color-text-negative);
+}
+
+/* The comments collected in the message box leave the card its room until the box is written in. */
+[data-turn-review-open] [data-composer]:not(:focus-within) [data-composer-field] > :has([role="textbox"]) {
+	max-block-size: 3.5lh;
+}
+
+/* Over what floats above the message box, too. */
+.card {
+	position: absolute;
+	z-index: 30;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	overflow: hidden;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	box-shadow: var(--semantic-shadow-popup);
+	animation: come 180ms ease-out;
+}
+
+@keyframes come {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+
+.view {
+	position: relative;
+	flex: 0 1 auto;
+	display: flex;
+	min-block-size: 0;
+}
+
+.body {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	outline: none;
+	scrollbar-width: none;
+}
+
+.body::-webkit-scrollbar {
+	display: none;
+}
+
+.head {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 1;
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+
+/* Nothing under it: the next one's line is enough. */
+.fold:not([data-open]) > .head {
+	border-block-end: 0;
+}
+
+section + section > .fold > .head {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+/* What opens it, and its comment button, clear of the scroll bar. */
+.row {
+	display: flex;
+	padding-inline-end: 28px;
+}
+
+.parts .row {
+	padding-inline-end: 0;
+}
+
+.opener {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-inline-size: 0;
+	min-block-size: 44px;
+	padding: 5px 0 5px 12px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.sub .opener {
+	padding-inline-start: 0;
+}
+
+.comment {
+	flex: none;
+	display: grid;
+	place-items: center;
+	inline-size: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.comment span {
+	display: grid;
+	place-items: center;
+	inline-size: 28px;
+	block-size: 28px;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.comment svg {
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.comment:hover span,
+.comment[aria-expanded="true"] span {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+/* Commented on: what is through in a list worked down. */
+.comment[data-done] span {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+/* Under its row, and with it at the top while a long diff scrolls. */
+.box {
+	scroll-margin-block: 8px;
+	margin: 2px 34px 10px 12px;
+	padding: 8px 6px 4px 10px;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+}
+
+.parts .box {
+	margin-inline: 0;
+}
+
+.box:focus-within {
+	box-shadow: 0 0 0 3px var(--semantic-color-focus-halo);
+}
+
+.box textarea {
+	display: block;
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 24px;
+	max-block-size: 120px;
+	padding: 2px;
+	border: 0;
+	outline: 0;
+	resize: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	field-sizing: content;
+}
+
+.box > div {
+	display: flex;
+	justify-content: end;
+	gap: 4px;
+}
+
+.cancel,
+.add {
+	min-block-size: 36px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-label);
+	white-space: nowrap;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.add {
+	color: var(--semantic-color-text-link);
+	font-weight: 600;
+}
+
+.add:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+@media (pointer: coarse) {
+	.cancel,
+	.add {
+		min-block-size: 44px;
+	}
+}
+
+.name {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.name > * {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.name strong {
+	font-weight: 500;
+}
+
+.name strong[data-code] {
+	font: var(--semantic-typography-code-secondary);
+}
+
+.name strong[data-gone] {
+	text-decoration: line-through;
+}
+
+.name small,
+.outcome {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* Who gives a tool, before its name. */
+.from {
+	margin-inline-end: 6px;
+	padding: 1px 5px;
+	border-radius: 4px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+	font-weight: 500;
+}
+
+.outcome {
+	flex: none;
+	display: inline-flex;
+	gap: 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* How long a call took: under a second, as usual, from ten seconds, from a minute. */
+.outcome [data-pace="fast"] {
+	color: var(--semantic-color-text-positive);
+}
+
+.outcome [data-pace="slow"] {
+	color: var(--semantic-color-text-warning);
+	font-weight: 600;
+}
+
+.outcome [data-pace="long"] {
+	color: var(--semantic-color-text-negative);
+	font-weight: 600;
+}
+
+/* A row's icon on a tile of its color: a tool's by its kind, a file's by what happened to it. */
+.icon {
+	--tone: var(--semantic-color-text-secondary);
+	flex: none;
+	display: grid;
+	place-items: center;
+	inline-size: 28px;
+	block-size: 28px;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: color-mix(in oklab, var(--tone) 14%, transparent);
+	color: var(--tone);
+}
+
+/* Told apart by hue; as dark or light as the look's text asks for. */
+.icon[data-tone]:not([data-tone="pi"], [data-tone="other"]) {
+	--tone: color-mix(in oklab, oklch(0.6 0.17 var(--hue)) 82%, var(--semantic-color-text-primary));
+}
+
+.icon:is([data-tone="command"], [data-tone="modified"]) {
+	--hue: 255;
+}
+
+.icon:is([data-tone="read"], [data-tone="docs"]) {
+	--hue: 190;
+}
+
+.icon:is([data-tone="edit"], [data-tone="renamed"]) {
+	--hue: 300;
+}
+
+.icon:is([data-tone="script"], [data-tone="made"]) {
+	--hue: 345;
+}
+
+.icon:is([data-tone="web"], [data-tone="search"]) {
+	--hue: 225;
+}
+
+.icon[data-tone="agent"] {
+	--hue: 55;
+}
+
+.icon[data-tone="added"] {
+	--hue: 150;
+}
+
+.icon[data-tone="deleted"] {
+	--hue: 25;
+}
+
+.icon svg {
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.parts {
+	padding: 6px 30px 12px 26px;
+}
+
+.parts > :first-child {
+	margin-block-start: 0;
+}
+
+.text {
+	margin: 0;
+	padding: 8px 10px;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	font: var(--semantic-typography-code-secondary);
+	tab-size: 2;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* Which way it opens. */
+.opener::before {
+	content: "";
+	flex: none;
+	inline-size: 6px;
+	block-size: 6px;
+	margin-inline: 2px 4px;
+	border: solid var(--semantic-color-text-secondary);
+	border-width: 0 1.5px 1.5px 0;
+	rotate: -45deg;
+}
+
+.opener[aria-expanded="true"]::before {
+	rotate: 45deg;
+}
+
+.head:has(> .row:hover) {
+	background: var(--semantic-color-background-surface);
+}
+
+.fold p:not([class]) {
+	margin: 6px 0 10px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.parts .fold .text {
+	margin-block-end: 6px;
+}
+
+.note {
+	margin: 0;
+	padding: 12px 30px 12px 12px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.note p {
+	margin: 0;
+}
+
+.more {
+	min-block-size: 44px;
+	padding: 0 12px;
+	border: 0;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.dock {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 4px;
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.tab,
+.close {
+	min-block-size: 44px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	white-space: nowrap;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.tab {
+	padding: 0 12px;
+}
+
+.tab[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.close {
+	display: grid;
+	place-items: center;
+	inline-size: 48px;
+	margin-inline-start: auto;
+}
+
+.close:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.body:focus-visible,
+.count:focus-visible,
+.opener:focus-visible,
+.comment:focus-visible,
+.cancel:focus-visible,
+.add:focus-visible,
+.more:focus-visible,
+.tab:focus-visible,
+.close:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+/* The scroll bar: a wide strip to take hold of, the bar in it thin until it is held. */
+.rail {
+	position: absolute;
+	inset: 4px 0 4px auto;
+	z-index: 2;
+	inline-size: 32px;
+	cursor: grab;
+	touch-action: none;
+}
+
+.handle {
+	position: absolute;
+	inset-inline-end: 6px;
+	inline-size: 7px;
+	border-radius: 6px;
+	background: var(--semantic-color-text-secondary);
+	opacity: 0.7;
+}
+
+.rail[data-held] .handle {
+	inset-inline-end: 4px;
+	inline-size: 11px;
+	background: var(--semantic-color-text-primary);
+	opacity: 1;
+}
+
+.tip {
+	position: absolute;
+	inset-inline-end: 36px;
+	display: none;
+	max-inline-size: 230px;
+	padding: 5px 10px;
+	overflow: hidden;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-label);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	translate: 0 -50%;
+}
+
+.rail[data-held] .tip:not(:empty) {
+	display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.card {
+		animation: none;
+	}
+}
+
+/* What another plugin draws over the message box goes while the card is there. */
+:root:has([data-turn-review-open]) canvas[data-jl-reskin-layer="strip"] {
+	visibility: hidden;
+}

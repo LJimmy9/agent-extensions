@@ -1,0 +1,498 @@
+// The review card: over the message box, all of a turn's diffs in one scroll, or its tool calls. What a thumb needs is
+// at its foot: the two tabs and Close. Each file and call has a comment button (`comment-box.tsx`).
+
+import {
+	BuildIcon,
+	CloseIcon,
+	CodeIcon,
+	CodeText,
+	codeLanguage,
+	DataObjectIcon,
+	DescriptionIcon,
+	DraftIcon,
+	DrawIcon,
+	EditIcon,
+	type Held,
+	ImageIcon,
+	MenuBookIcon,
+	PublicIcon,
+	SearchIcon,
+	SettingsIcon,
+	ShapesIcon,
+	SmartToyIcon,
+	TerminalIcon,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
+import {
+	type ComponentType,
+	type ReactNode,
+	useEffect,
+	useEffectEvent,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import { callReference, fileReference } from "./comment.ts";
+import { useComment } from "./comment-box.tsx";
+import { DiffLines } from "./diff-lines.tsx";
+import { type FileKind, fileKindOf, type Kind, kindOf, kindOfScript, lasted, originOf, paceOf } from "./kinds.ts";
+import { useLoad } from "./load.ts";
+import { messages } from "./messages.ts";
+import type { ChangedFile, ScriptCall, Turn, TurnCall, TurnReview } from "./own.ts";
+import { parsePatch } from "./patch.ts";
+import { ScrollRail } from "./scroll-rail.tsx";
+import styles from "./turn-review.module.css";
+import { lineOf } from "./turns.ts";
+import { Lines } from "./web.tsx";
+
+export type Tab = "files" | "calls";
+type Reads = NonNullable<Held<typeof TurnReview>["can"]["read"]>;
+
+/** The card's distance to the message box and to the view's top, and its least height (px). */
+const GAP = 8;
+const LEAST = 170;
+/** The most of the view's height it takes. */
+const SHARE = 0.72;
+/** Lines of a call's text shown before a press. */
+const TEXT_LINES = 40;
+
+export function ReviewCard(props: {
+	readonly turn: Turn;
+	readonly tab: Tab;
+	/** Reads the turn; it stays while the session's worker is out of reach. */
+	readonly held: Reads;
+	readonly scope: Element;
+	readonly onTab: (tab: Tab) => void;
+	readonly onClose: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const { turn, tab, held, scope, onTab, onClose } = props;
+	const { entry } = turn;
+	const card = useRef<HTMLDivElement>(null);
+	const body = useRef<HTMLDivElement>(null);
+	usePlace(card, scope);
+	usePressOutside(card, onClose);
+	// A tab once drawn stays as it was left: what is open in it, a comment begun, and where it was scrolled to.
+	const [drawn, setDrawn] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
+	if (!drawn.has(tab)) setDrawn(new Set([...drawn, tab]));
+	const scrolled = useRef(new Map<Tab, number>());
+	useLayoutEffect(() => {
+		const element = body.current;
+		const { current: places } = scrolled;
+		element?.scrollTo(0, places.get(tab) ?? 0);
+		const keep = () => void (element !== null && places.set(tab, element.scrollTop));
+		element?.addEventListener("scroll", keep);
+		return () => element?.removeEventListener("scroll", keep);
+	}, [tab]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: for each tab.
+	useEffect(() => {
+		if (!matchMedia("(pointer: coarse)").matches) body.current?.focus({ preventScroll: true });
+	}, [tab]);
+	const tabs: (readonly [Tab, string])[] = [
+		...((turn.files ?? 0) === 0 ? [] : ([["files", t("files", turn.files ?? 0)]] as const)),
+		...(turn.calls === 0 ? [] : ([["calls", t("calls", turn.calls)]] as const)),
+	];
+	return (
+		<div
+			aria-label={t("card")}
+			className={styles.card}
+			onKeyDown={(event) => {
+				event.stopPropagation();
+				if (event.key === "Escape") onClose();
+			}}
+			onMouseDown={(event) => event.stopPropagation()}
+			onPointerDown={(event) => event.stopPropagation()}
+			ref={card}
+			role="dialog"
+		>
+			<div className={styles.view}>
+				<div className={styles.body} ref={body} tabIndex={-1}>
+					<div hidden={tab !== "files"}>{drawn.has("files") ? <Files entry={entry} held={held} /> : null}</div>
+					<div hidden={tab !== "calls"}>{drawn.has("calls") ? <Calls entry={entry} held={held} /> : null}</div>
+				</div>
+				<ScrollRail body={body} />
+			</div>
+			<div className={styles.dock}>
+				{tabs.map(([name, label]) => (
+					<button
+						aria-pressed={tab === name}
+						className={styles.tab}
+						key={name}
+						onClick={() => onTab(name)}
+						type="button"
+					>
+						{label}
+					</button>
+				))}
+				<button aria-label={t("close")} className={styles.close} onClick={onClose} type="button">
+					<CloseIcon />
+				</button>
+			</div>
+		</div>
+	);
+}
+
+/** Keeps the card right over the message box of `scope`, as wide as it, and no higher than there is room. */
+function usePlace(card: { readonly current: HTMLElement | null }, scope: Element): void {
+	useLayoutEffect(() => {
+		scope.setAttribute("data-turn-review-open", "");
+		const place = () => {
+			const box = scope.querySelector("[data-composer]")?.getBoundingClientRect();
+			const around = scope.getBoundingClientRect();
+			if (card.current === null || box === undefined || box.width === 0) return;
+			const { style } = card.current;
+			// A look may put the message box elsewhere, under the view and wider than it: then the card is at the view's foot.
+			const apart = box.top >= around.bottom;
+			const foot = apart ? around.bottom : box.top;
+			const inset = apart ? GAP : 0;
+			const left = Math.max(box.left, around.left + inset);
+			style.left = `${left - around.left}px`;
+			style.width = `${Math.min(box.right, around.right - inset) - left}px`;
+			style.bottom = `${around.bottom - foot + GAP}px`;
+			const room = foot - Math.max(around.top, 0) - 2 * GAP;
+			style.maxHeight = `${Math.max(LEAST, Math.min(room, around.height * SHARE))}px`;
+		};
+		place();
+		// In the next frame: placing changes sizes others watch.
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(place);
+		});
+		observer.observe(scope);
+		const box = scope.querySelector("[data-composer]");
+		if (box !== null) observer.observe(box);
+		const foot = scope.querySelector("[data-main-foot]");
+		if (foot !== null) observer.observe(foot);
+		return () => {
+			scope.removeAttribute("data-turn-review-open");
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [card, scope]);
+}
+
+/** What belongs to the card outside it: the counts, which open and close it. */
+const OURS = "[data-turn-review-counts]";
+/** What tells a tap from a scroll, a text selected or a long press: how far (px) and how long (ms). */
+const TAP_FAR = 10;
+const TAP_LONG = 500;
+
+/**
+ * Closes the card at a press anywhere else, which does there what it always does. A comment begun keeps the
+ * card. By pointers, as a phone tells no click on what nothing listens to.
+ */
+function usePressOutside(card: { readonly current: HTMLElement | null }, close: () => void): void {
+	const onOutside = useEffectEvent(close);
+	useEffect(() => {
+		let from: { readonly x: number; readonly y: number; readonly at: number } | undefined;
+		const down = (event: globalThis.PointerEvent) => {
+			const { target } = event;
+			const outside =
+				target instanceof Element && card.current?.contains(target) === false && target.closest(OURS) === null;
+			from = outside && event.button === 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined;
+		};
+		const up = (event: globalThis.PointerEvent) => {
+			const start = from;
+			from = undefined;
+			if (start === undefined || event.timeStamp - start.at > TAP_LONG) return;
+			if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_FAR) return;
+			const begun = card.current?.querySelectorAll<HTMLTextAreaElement>("[data-review-comment] textarea") ?? [];
+			if (Array.from(begun).some((field) => field.value.trim() !== "")) return;
+			onOutside();
+		};
+		const cancel = () => {
+			from = undefined;
+		};
+		document.addEventListener("pointerdown", down, true);
+		document.addEventListener("pointerup", up, true);
+		document.addEventListener("pointercancel", cancel, true);
+		return () => {
+			document.removeEventListener("pointerdown", down, true);
+			document.removeEventListener("pointerup", up, true);
+			document.removeEventListener("pointercancel", cancel, true);
+		};
+	}, [card]);
+}
+
+/** What the server answers for turn `entry`, drawn; a note while it loads, where it fails or there is nothing. */
+function Loaded<T>(props: {
+	readonly entry: number;
+	readonly load: (entry: number, ctx: Parameters<Reads["files"]>[1]) => Promise<readonly T[]>;
+	readonly children: (items: readonly T[]) => ReactNode;
+}) {
+	const { t } = useMessages(messages);
+	const [tries, setTries] = useState(0);
+	const key = useMemo(() => ({ entry: props.entry, tries }), [props.entry, tries]);
+	const loaded = useLoad(key, ({ entry }, ctx) => props.load(entry, ctx));
+	if (loaded.kind === "loading") return <p className={styles.note}>{t("loading")}</p>;
+	if (loaded.kind === "failed")
+		return (
+			<div className={styles.note}>
+				<p>{t("loadFailed")}</p>
+				<button className={styles.more} onClick={() => setTries(tries + 1)} type="button">
+					{t("retry")}
+				</button>
+			</div>
+		);
+	return loaded.value.length === 0 ? <p className={styles.note}>{t("nothing")}</p> : props.children(loaded.value);
+}
+
+function Files({ entry, held }: { readonly entry: number; readonly held: Reads }) {
+	return (
+		<Loaded entry={entry} load={(entry, ctx) => held.files({ entry }, ctx)}>
+			{(files: readonly ChangedFile[]) => files.map((file) => <FileRow file={file} key={file.path} />)}
+		</Loaded>
+	);
+}
+
+/** A changed file: a line, opened for its diff. */
+function FileRow({ file }: { readonly file: ChangedFile }) {
+	const { t } = useMessages(messages);
+	const { path, previous, status, added, removed } = file;
+	const name = nameOf(path);
+	const folder = path.slice(0, -name.length - 1);
+	const about = [status === "modified" ? "" : t(status), previous ?? folder];
+	const head = (
+		<>
+			<Mark Icon={FILE_ICONS[fileKindOf(path)]} tone={status} />
+			<span className={styles.name}>
+				<strong data-gone={status === "deleted" ? "" : undefined}>{name}</strong>
+				<small>{about.filter(Boolean).join(" · ")}</small>
+			</span>
+			<Lines added={added} removed={removed} />
+		</>
+	);
+	const comment = useComment(path, name, fileReference(file));
+	return (
+		<section data-review-name={name}>
+			<Fold comment={comment} head={head} headClass={styles.head}>
+				<FileDiff file={file} />
+			</Fold>
+		</section>
+	);
+}
+
+function FileDiff({ file: { path, patch, cut } }: { readonly file: ChangedFile }) {
+	const { t } = useMessages(messages);
+	const parsed = useMemo(() => (cut ? undefined : parsePatch(patch)), [cut, patch]);
+	if (parsed === undefined) return <p className={styles.note}>{t("tooLong")}</p>;
+	if (parsed.rows.length === 0) return <p className={styles.note}>{t("noText")}</p>;
+	return <DiffLines language={codeLanguage(path)} parsed={parsed} />;
+}
+
+function Calls({ entry, held }: { readonly entry: number; readonly held: Reads }) {
+	return (
+		<Loaded entry={entry} load={(entry, ctx) => held.calls({ entry }, ctx)}>
+			{(calls: readonly TurnCall[]) => calls.map((call) => <Call call={call} key={call.id} />)}
+		</Loaded>
+	);
+}
+
+/** A call the agent made: a line, opened for its input and output, or for the calls a script made and its texts. */
+function Call({ call }: { readonly call: TurnCall }) {
+	const { t } = useMessages(messages);
+	const { script, name, title, input, output, calls } = call;
+	const line = title === "" ? lineOf(input) : title;
+	const kind = script ? kindOfScript(calls.map((one) => one.name)) : kindOf(name);
+	const head = (
+		<>
+			<Mark Icon={ICONS[kind]} tone={kind} />
+			<span className={styles.name}>
+				<strong data-code={script || line === "" ? undefined : ""}>
+					{line === "" ? originOf(name).tool : line}
+				</strong>
+				{script ? (
+					<From names={calls.length === 0 ? [name] : calls.map((one) => one.name)}>
+						{t("script", calls.length)}
+					</From>
+				) : (
+					<From names={[name]}>{originOf(name).tool}</From>
+				)}
+			</span>
+			<Outcome call={call} />
+		</>
+	);
+	const comment = useComment(call.id, line === "" ? originOf(name).tool : line, callReference(call, line));
+	return (
+		<section data-review-name={line === "" ? name : line}>
+			<Fold comment={comment} head={head} headClass={styles.head}>
+				{script ? (
+					<div className={styles.parts}>
+						{calls.map((one, at) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: a script's calls are told apart by their order only.
+							<Nested call={one} key={at} row={`${call.id} ${at}`} script={line} />
+						))}
+						<Fold head={t("code")} headClass={styles.sub}>
+							<Text language="javascript" text={input} />
+						</Fold>
+						{output === "" ? null : (
+							<Fold head={t("returned")} headClass={styles.sub}>
+								<Text text={output} />
+							</Fold>
+						)}
+					</div>
+				) : (
+					<div className={styles.parts}>
+						{input === line ? null : <Text text={input} />}
+						<Text text={output === "" ? t("noText") : output} />
+					</div>
+				)}
+			</Fold>
+		</section>
+	);
+}
+
+/** A call a script made: its line, opened for the whole of its input and why it failed. */
+function Nested(props: { readonly call: ScriptCall; readonly row: string; readonly script: string }) {
+	const { call, row, script } = props;
+	const { t } = useMessages(messages);
+	const { name, input, error } = call;
+	const line = input === "" ? originOf(name).tool : lineOf(input);
+	const comment = useComment(row, line, callReference(call, line, script));
+	const head = (
+		<>
+			<Mark Icon={ICONS[kindOf(name)]} tone={kindOf(name)} />
+			<span className={styles.name}>
+				<strong data-code="">{line}</strong>
+				<From names={[name]}>{originOf(name).tool}</From>
+			</span>
+			<Outcome call={call} />
+		</>
+	);
+	return (
+		<Fold comment={comment} head={head} headClass={styles.sub}>
+			{input === "" ? null : <Text text={input} />}
+			{error === "" ? null : <Text text={error} />}
+			<p>{t("noOutput")}</p>
+		</Fold>
+	);
+}
+
+/** A row that opens what is under it; closed at first. That is drawn once opened, and stays, a comment begun in it too. */
+function Fold(props: {
+	readonly head: ReactNode;
+	readonly headClass: string | undefined;
+	readonly comment?: ReturnType<typeof useComment>;
+	readonly children: ReactNode;
+}) {
+	const { head, headClass, comment, children } = props;
+	const [open, setOpen] = useState(false);
+	const [drawn, setDrawn] = useState(false);
+	const fold = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		// Closed from deep in a long one, its row stays in view.
+		if (drawn && !open) fold.current?.scrollIntoView({ block: "nearest" });
+	}, [drawn, open]);
+	return (
+		<div className={styles.fold} data-open={open ? "" : undefined} ref={fold}>
+			<div className={headClass}>
+				<div className={styles.row}>
+					<button
+						aria-expanded={open}
+						className={styles.opener}
+						onClick={() => {
+							setOpen(!open);
+							setDrawn(true);
+						}}
+						type="button"
+					>
+						{head}
+					</button>
+					{comment?.button}
+				</div>
+				{comment?.box}
+			</div>
+			{drawn ? <div hidden={!open}>{children}</div> : null}
+		</div>
+	);
+}
+
+const ICONS: Readonly<Record<Kind, ComponentType>> = {
+	command: TerminalIcon,
+	read: DescriptionIcon,
+	edit: EditIcon,
+	script: CodeIcon,
+	web: PublicIcon,
+	search: SearchIcon,
+	agent: SmartToyIcon,
+	made: ShapesIcon,
+	docs: MenuBookIcon,
+	pi: SettingsIcon,
+	other: BuildIcon,
+};
+
+const FILE_ICONS: Readonly<Record<FileKind, ComponentType>> = {
+	code: CodeIcon,
+	data: DataObjectIcon,
+	text: DescriptionIcon,
+	style: DrawIcon,
+	image: ImageIcon,
+	script: TerminalIcon,
+	file: DraftIcon,
+};
+
+/** A row's icon: what it is by its shape, and by its color the kind of tool or what happened to the file. */
+function Mark({ Icon, tone }: { readonly Icon: ComponentType; readonly tone: Kind | ChangedFile["status"] }) {
+	return (
+		<span aria-hidden="true" className={styles.icon} data-tone={tone}>
+			<Icon />
+		</span>
+	);
+}
+
+/** The line under a call: who gives its tools, before their name. */
+function From({ names, children }: { readonly names: readonly string[]; readonly children: ReactNode }) {
+	const all = [...new Set(names.map((name) => originOf(name).from))];
+	// Two, and how many more: a phone's line has no room for all.
+	const more = all.length - 2;
+	return (
+		<small>
+			{all.slice(0, 2).map((from) => (
+				<b className={styles.from} key={from}>
+					{from}
+				</b>
+			))}
+			{more > 0 ? <b className={styles.from}>+{more}</b> : null}
+			{children}
+		</small>
+	);
+}
+
+/** Whether a call failed, and how long it took. */
+function Outcome({ call: { status, ms } }: { readonly call: Pick<TurnCall, "status" | "ms"> }) {
+	const { t } = useMessages(messages);
+	return (
+		<span className={styles.outcome}>
+			{status === "ok" ? null : (
+				<span className={styles.removed}>{t(status === "error" ? "failed" : "cancelled")}</span>
+			)}
+			{ms === null ? null : <span data-pace={paceOf(ms)}>{lasted(ms)}</span>}
+		</span>
+	);
+}
+
+/** A call's text, its first lines until the rest is asked for. */
+function Text({ text, language }: { readonly text: string; readonly language?: string | undefined }) {
+	const { t } = useMessages(messages);
+	const [all, setAll] = useState(false);
+	const lines = useMemo(() => text.split("\n"), [text]);
+	const whole = all || lines.length <= TEXT_LINES;
+	return (
+		<div>
+			<pre className={styles.text} data-selectable="">
+				<CodeText code={whole ? text : lines.slice(0, TEXT_LINES).join("\n")} language={language} />
+			</pre>
+			{whole ? null : (
+				<button className={styles.more} onClick={() => setAll(true)} type="button">
+					{t("showLines", lines.length)}
+				</button>
+			)}
+		</div>
+	);
+}
+
+function nameOf(path: string): string {
+	return path.slice(path.lastIndexOf("/") + 1);
+}

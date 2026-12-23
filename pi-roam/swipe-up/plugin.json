@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.swipe-up",
+	"version": "0.1.0",
+	"title": "Swipe up for sessions",
+	"description": "On a phone, a swipe up from a session's message box, or from the bottom of a screen without one there, pulls up a sheet of sessions and projects laid out for the thumb, with search and New session. The menu button and the swipe right still open the coding app's sidebar.",
+	"requires": ["pi.coding", "pi.sessions"]
+}

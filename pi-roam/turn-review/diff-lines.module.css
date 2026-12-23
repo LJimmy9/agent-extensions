@@ -1,0 +1,88 @@
+/* A diff's lines: the code typeface, a long line wrapped in its column, added and removed lines on their fills. */
+.diff {
+	tab-size: 2;
+	padding-block: 4px;
+	font: var(--semantic-typography-code-secondary);
+	color: var(--semantic-color-text-primary);
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.diff > span,
+.diff [data-code-block] {
+	display: block;
+}
+
+.row {
+	display: grid;
+	grid-template-columns: calc(var(--digits) * 1ch + 1.5ch) 2ch minmax(0, 1fr);
+	min-block-size: 1lh;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.row[data-change="add"] {
+	background: var(--semantic-color-background-fill-secondary-positive);
+}
+
+.row[data-change="remove"] {
+	background: var(--semantic-color-background-fill-secondary-negative);
+}
+
+.number,
+.sign {
+	color: var(--semantic-color-text-secondary);
+	white-space: pre;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.number {
+	text-align: end;
+}
+
+.sign {
+	text-align: center;
+}
+
+.row[data-change="add"] .sign {
+	color: var(--semantic-color-text-positive);
+}
+
+.row[data-change="remove"] .sign {
+	color: var(--semantic-color-text-negative);
+}
+
+/* Clear of the scroll bar. */
+.code {
+	padding-inline-end: 28px;
+}
+
+.word {
+	border-radius: 2px;
+	color: inherit;
+	background: none;
+}
+
+.row[data-change="add"] .word {
+	background: var(--semantic-color-background-fill-secondary-positive-active);
+}
+
+.row[data-change="remove"] .word {
+	background: var(--semantic-color-background-fill-secondary-negative-active);
+}
+
+.hunk {
+	display: flex;
+	gap: 8px;
+	padding: 2px 28px 2px 12px;
+	color: var(--semantic-color-text-secondary);
+	background: var(--semantic-color-background-surface);
+	overflow-wrap: anywhere;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.hunk > :first-child {
+	flex: none;
+}

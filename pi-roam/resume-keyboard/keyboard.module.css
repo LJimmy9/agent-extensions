@@ -1,0 +1,103 @@
+/* What follows from the keyboard being up (`keyboard.ts` marks the root element). */
+
+/* The phone's bottom safe area is under the keyboard: whatever stands clear of it stands on the keyboard then. Over the
+ * host's own value, which it sets on the element. */
+:global(:root[data-jl-keyboard]) {
+	/* biome-ignore lint/complexity/noImportantStyles: over the host's inline value. */
+	--safe-area-inset-bottom: 0px !important;
+}
+
+/* In Radius the page's top is out of sight while the keyboard is up: the message box's suggestions (/ and @) end below
+ * it. Pi leaves them the room up to the page's top. */
+:global(:root[data-jl-keyboard="assumed"] [data-suggestions]) {
+	max-block-size: max(6rem, calc(var(--available-height) - var(--jl-keyboard-top)));
+}
+
+/* A long draft scrolls in its own field. Pi scrolls it in a box around the field, and iOS, which moves the page by the
+ * whole height of a field that doesn't scroll, then leaves the message box under the keyboard. As tall as Elanor lets
+ * that box grow. */
+:global(:root[data-jl-keyboard-here] [data-composer-field] [role="textbox"]) {
+	max-block-size: min(calc(var(--composer-prompt-max-rows) * 1lh + var(--composer-prompt-padding) * 2), 40dvh);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* With the keyboard up, two fifths of the room above it, so the message box's top stays in sight; one line at least, on a
+ * phone on its side. In the field where that scrolls, and in Pi's box around it. */
+:global(:root[data-jl-keyboard="assumed"] [data-composer-field] [role="textbox"]) {
+	max-block-size: min(
+		calc(var(--composer-prompt-max-rows) * 1lh + var(--composer-prompt-padding) * 2),
+		max(
+			calc(1lh + var(--composer-prompt-padding) * 2),
+			calc(0.4 * (100dvh - var(--jl-keyboard-top) - var(--jl-keyboard-bottom)))
+		)
+	);
+}
+
+:global(:root[data-jl-keyboard] [data-composer-field] > :has([role="textbox"])) {
+	/* biome-ignore-start lint/complexity/noImportantStyles: a look that lets the box grow further leaves Send no room. */
+	max-block-size: min(
+		calc(var(--composer-prompt-max-rows) * 1lh + var(--composer-prompt-padding) * 2),
+		max(
+			calc(1lh + var(--composer-prompt-padding) * 2),
+			calc(0.4 * (100dvh - var(--jl-keyboard-top) - var(--jl-keyboard-bottom)))
+		)
+	) !important;
+	/* biome-ignore-end lint/complexity/noImportantStyles: a look that lets the box grow further leaves Send no room. */
+}
+
+/* A small phone on its side leaves 88 px above its tallest keyboard: a line and Send fit there with less air. */
+@media (max-height: 22rem) {
+	:global(:root[data-jl-keyboard] [data-composer-field]),
+	:global(:root[data-jl-keyboard] [data-composer-field] > :has([role="textbox"])) {
+		--composer-prompt-padding: var(--semantic-dimension-space-padding-xx-small);
+	}
+}
+
+/* On a page of its own that the keyboard only covers (Safari up to iOS 26 makes the page no shorter for it), Pi ends at
+ * the keyboard: its frame is as much lower. */
+:global(:root[data-jl-keyboard="measured"] [data-area][data-frame]) {
+	block-size: calc(100dvh - var(--jl-keyboard-bottom));
+	min-block-size: 0;
+}
+
+/* Where even the message box alone is taller than that room, as with a notice over it on a phone on its side, its foot
+ * with Send stays and its top is cut off. */
+:global(:root[data-jl-keyboard="measured"] :has(> * > * > [data-main-foot])) {
+	justify-content: flex-end;
+}
+
+/* On a small phone on its side Pi's top bar and tabs take all of that room: they go while the keyboard is up. */
+:global(:root[data-jl-keyboard-low] [data-area][data-frame] > header),
+:global(:root[data-jl-keyboard-low] [data-coding-strip]) {
+	display: none;
+}
+
+/* With no room above the line written in, Pi opens the list for / and @ under it, over Send. It stands at the page's top
+ * then, clear of that line. Over the place Pi gives it on the element. */
+/* biome-ignore-start lint/complexity/noImportantStyles: over an inline value. */
+:global(:root[data-jl-keyboard="measured"] [data-side="bottom"]:has(> [data-suggestions])) {
+	position: fixed !important;
+	inset: var(--jl-keyboard-top) auto auto max(var(--safe-area-inset-left, 0px), var(--semantic-dimension-space-padding-small)) !important;
+	transform: none !important;
+}
+
+:global(:root[data-jl-keyboard="measured"] [data-side="bottom"] > [data-suggestions]) {
+	max-block-size: max(4rem, calc(100dvh - var(--jl-keyboard-top) - var(--jl-keyboard-bottom) - 6.5rem)) !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: over an inline value. */
+
+/* In Radius on Android nothing tells that the keyboard is up, and on its side the phone leaves 170 px above it: a draft
+ * written in there takes a line and a half. */
+@media (pointer: coarse) and (not (any-pointer: fine)) and (max-height: 31rem) {
+	:global(:root[data-jl-framed]:not([data-jl-keyboard-here]) [data-composer-field]:focus-within > :has([role="textbox"])) {
+		max-block-size: max(calc(1lh + var(--composer-prompt-padding) * 2), 14dvh);
+	}
+}
+
+/* A look that hangs Send below the message box, where Pi has its footer and the room under it, keeps that room: without it
+ * Send stood below the page. */
+:global(:root[style*="--jl-keyboard-send"] [data-main-foot]) {
+	/* biome-ignore lint/complexity/noImportantStyles: over Pi's rule, which takes the room away. */
+	padding-block-end: var(--jl-keyboard-send) !important;
+}

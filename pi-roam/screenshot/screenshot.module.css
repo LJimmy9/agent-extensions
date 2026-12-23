@@ -1,0 +1,146 @@
+/*
+ * The camera button above the message box, and what it has to say. Elanor's tokens only.
+ */
+
+/* It stands over the transcript's rows, so on the page's own ground, as Share does. */
+.button {
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-secondary);
+}
+
+/* In the row above a coding session's composer (Share's and the subagents' summary's), at its end. */
+.row {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	order: 1;
+	/* Moved by `order`, a box is painted over its neighbours in Chrome and under them in Safari. */
+	z-index: 1;
+}
+
+/*
+ * The transcript keeps room for one line of the row. The page wraps it where the summary has less than its basis beside
+ * Share: what the button takes comes off that basis, so the row wraps where it does without the button, and nowhere
+ * else (the page's basis: 11rem, on a phone 7rem).
+ */
+[data-main-foot] > :has(> .row) {
+	--summary-room: 11rem;
+	--button-room: calc(var(--semantic-dimension-size-small) + var(--semantic-dimension-space-gap-small));
+}
+
+[data-main-foot] > :has(> .row) > :has([data-subagents-bar]) {
+	flex-basis: max(0rem, calc(var(--summary-room) - var(--button-room)));
+}
+
+@media (width < 48rem) {
+	[data-main-foot] > :has(> .row) {
+		--summary-room: 7rem;
+	}
+}
+
+/* A line of its own above a new session's composer. */
+.line {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+/* Over the transcript, at the corner of a subagent's composer: a box of no height right above it, the button standing on it. */
+.corner {
+	position: relative;
+	z-index: 3;
+	block-size: 0;
+	pointer-events: none;
+}
+
+.corner > .button {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline-end: 0;
+	pointer-events: auto;
+}
+
+/* A finger leaves the button hovered after its tap. */
+@media (hover: hover) {
+	.button:hover {
+		color: var(--semantic-color-icon-primary);
+	}
+}
+
+.button[data-jl-screenshot-state="working"] {
+	color: var(--semantic-color-icon-primary);
+}
+
+.button[data-jl-screenshot-state="done"] {
+	color: var(--semantic-color-icon-positive);
+}
+
+/*
+ * A finger's target is larger than the button: over the gap below it, up over the transcript's edge, out to the page's
+ * edge, and to its neighbour in the row without covering it.
+ */
+@media (pointer: coarse) {
+	.button::after {
+		content: "";
+		position: absolute;
+		inset-block: calc(-1 * var(--semantic-dimension-space-padding-x-large))
+			calc(-1 * var(--semantic-dimension-space-gap-small));
+		inset-inline: calc(-1 * var(--semantic-dimension-space-gap-small))
+			calc(-1 * var(--semantic-dimension-space-padding-large));
+	}
+}
+
+.button[data-jl-screenshot-state="working"] > svg {
+	animation: working 700ms ease-in-out infinite alternate;
+}
+
+@keyframes working {
+	to {
+		opacity: 0.35;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.button[data-jl-screenshot-state="working"] > svg {
+		animation: none;
+		opacity: 0.5;
+	}
+}
+
+.unseen {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* What the camera has to say, over it. */
+.note {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: min(20rem, calc(100vw - 2 * var(--semantic-dimension-space-padding-large)));
+	padding: var(--semantic-dimension-space-padding-large);
+}
+
+.words {
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+}
+
+.ways {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+/* As tall as a finger needs. */
+@media (pointer: coarse) {
+	.ways > button {
+		min-block-size: 44px;
+	}
+}

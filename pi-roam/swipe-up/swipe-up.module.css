@@ -1,0 +1,30 @@
+/* The grab handle in the message box's own bottom margin, and what the swipe reads and marks. Elanor's tokens. */
+
+/* Read by web.tsx, never drawn: the bottom safe area, as the page or its host gives it. */
+.safe {
+	padding-block-end: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+/* An element that got the focus from a swipe: no ring, as after a tap (focus.ts). */
+[data-jl-swipe-up-quiet]:focus-visible {
+	outline: none;
+}
+
+/*
+ * The handle: drawn in the room the dock keeps below the message box, so it takes none. Not where the phone draws its
+ * own bar there (a bottom safe area: the height comes out 0), nor with the keyboard up, when that room is gone.
+ */
+@media (pointer: coarse) {
+	[data-coding-app="phone"] [data-main-foot]:not(:has([data-keyboard-up]))::after {
+		content: "";
+		position: absolute;
+		inset-block-end: 7px;
+		inset-inline-start: calc(50% - 18px);
+		inline-size: 36px;
+		block-size: clamp(0px, (1px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) * 1000, 4px);
+		border-radius: 2px;
+		background: var(--semantic-color-border-primary);
+		opacity: 0.5;
+		pointer-events: none;
+	}
+}

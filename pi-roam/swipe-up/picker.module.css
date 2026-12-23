@@ -1,0 +1,620 @@
+/* The picker's sheet (picker.tsx) and its parts (contents.tsx). Elanor's drawer and tokens; no colour of its own. */
+
+.viewport {
+	/*
+	 * What the keyboard covers of the page's foot, and what it pushed out of sight at the top: the jl.resume-keyboard
+	 * plugin's, which knows it in Radius's frame too; without that plugin, the foot as Elanor's drawer measures it.
+	 */
+	--picker-keyboard: var(--jl-keyboard-bottom, var(--drawer-keyboard-inset, 0px));
+	/* Above what a look draws over the whole page (a plugin's figures, say), as nothing else is under a thumb now. */
+	z-index: 4;
+	inset-block-start: max(
+		var(--jl-keyboard-top, 0px),
+		var(--safe-area-inset-top, env(safe-area-inset-top, 0px)),
+		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))
+	);
+	inset-block-end: var(--picker-keyboard);
+}
+
+.backdrop {
+	z-index: 4;
+}
+
+.shield {
+	position: fixed;
+	z-index: 5;
+	inset: 0;
+}
+
+.backdrop:not([data-starting-style], [data-ending-style]) {
+	/* Elanor's fades out towards the lowest height; this sheet rests there. */
+	opacity: 1;
+}
+
+/*
+ * The drawer slides between its heights, which would put the foot of a sheet at rest below the screen. So the last row
+ * fills what slid out, up to the resting height, and the bar stays where the thumb is; below that the sheet slides away
+ * whole. 40% and `--picker-gap`: what the sheet at rest (0.6 of the room, `REST` in picker.tsx) leaves of its height.
+ */
+.sheet {
+	--picker-gap: var(--semantic-dimension-space-gap-large);
+	/* Below the bar's buttons; the keyboard covers the safe area. */
+	--picker-bar-end: max(
+		var(--semantic-dimension-space-padding-large),
+		calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) - var(--picker-keyboard, 0px))
+	);
+	--picker-foot: clamp(
+		0px,
+		calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px)),
+		calc(40% - 0.6 * var(--picker-gap))
+	);
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto auto var(--picker-foot);
+	grid-template-columns: minmax(0, 1fr);
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: 40rem;
+	block-size: calc(100% - var(--picker-gap));
+	padding: 0;
+	overflow: hidden;
+	border-block-end: none;
+	border-start-start-radius: var(--semantic-dimension-radius-large);
+	border-start-end-radius: var(--semantic-dimension-radius-large);
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* No touch for its parts (picker.tsx, `useHold`); the sheet itself keeps it from what is behind. */
+.sheet[data-held] > * {
+	pointer-events: none;
+}
+
+.sheet[hidden] {
+	display: none;
+}
+
+/* The two move as one. */
+.sheet:not([data-swiping], [data-ending-style]) {
+	transition:
+		transform var(--semantic-transition-movement-drawer),
+		grid-template-rows var(--semantic-transition-movement-drawer);
+}
+
+/* The sheet itself is no control: the focus it takes as it opens is said by a screen reader, not ringed. */
+.sheet:focus-visible {
+	outline: none;
+}
+
+.unseen {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The top: the handle, where the person is, what can wait. */
+.head {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-block-size: 3.5rem;
+	padding-block-start: var(--semantic-dimension-space-gap-small);
+	padding-inline: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.handle {
+	position: absolute;
+	inset-block-start: 6px;
+	inset-inline-start: calc(50% - 18px);
+	inline-size: 36px;
+	block-size: 4px;
+	border-radius: 2px;
+	background: var(--semantic-color-border-primary);
+}
+
+.head[data-renaming] > .handle {
+	display: none;
+}
+
+/* The open session's own buttons, apart from those that go elsewhere. */
+.own {
+	display: flex;
+	flex: none;
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
+}
+
+/*
+ * On the narrowest phones four buttons beside it would leave a name 100 px: there it has a line of its own with its
+ * two, below its label with the others.
+ */
+@media (width < 22.5rem) {
+	.head[data-session]:not([data-renaming]) {
+		flex-wrap: wrap;
+	}
+
+	.head[data-session]:not([data-renaming]) > .titles {
+		display: contents;
+	}
+
+	.head[data-session]:not([data-renaming]) .titleLine {
+		flex: 1;
+	}
+
+	.head[data-session]:not([data-renaming]) > .titles > .name {
+		order: 1;
+		flex: 1;
+		/* The buttons' line after it: as wide as leaves room for them alone. */
+		flex-basis: calc(100% - 6.5rem);
+		font: var(--semantic-typography-ui-label);
+	}
+
+	.head[data-session]:not([data-renaming]) > .own {
+		order: 2;
+		margin-inline-end: 0;
+	}
+
+	.head[data-session]:not([data-renaming]) > .headButton {
+		block-size: 2.75rem;
+	}
+}
+
+.titles,
+.project {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+}
+
+.titles {
+	display: flex;
+	flex-direction: column;
+	font: var(--semantic-typography-ui-label);
+}
+
+.titleLine,
+.old {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}
+
+.titleLine {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	/* The mark is taller than the words: the name below keeps its place as it comes and goes. */
+	block-size: 1rem;
+}
+
+/* Most answers come before anyone could read it. */
+.old {
+	animation: late 0s 600ms both;
+}
+
+@keyframes late {
+	from {
+		visibility: hidden;
+	}
+}
+
+.heading {
+	font: var(--semantic-typography-heading-app-5);
+}
+
+.project {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-x-large);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+	text-decoration: none;
+}
+
+.project > svg {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+	color: var(--semantic-color-icon-secondary);
+}
+
+.headButton {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-x-large);
+	block-size: var(--semantic-dimension-size-x-large);
+}
+
+.inbox {
+	position: relative;
+	display: inline-flex;
+}
+
+/* As the sidebar's own Inbox: a dot while requests wait. */
+.inbox[data-waiting]::after {
+	content: "";
+	position: absolute;
+	inset-block-start: -1px;
+	inset-inline-end: -1px;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--semantic-color-text-information);
+}
+
+/* The lists, standing on their foot. */
+.scroller {
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	/* Kept in place by contents.tsx (`useFoot`), in every browser. */
+	overflow-anchor: none;
+	scrollbar-width: none;
+	/* Its size is the sheet's: a drag of the sheet lays out nothing in it until that changes. */
+	contain: strict;
+}
+
+.stack,
+.group,
+.rows {
+	display: flex;
+	flex-direction: column-reverse;
+}
+
+.stack {
+	box-sizing: border-box;
+	min-block-size: 100%;
+	padding-block: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.rows {
+	margin: 0;
+	padding: 0;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	list-style: none;
+}
+
+/* Rows out of sight aren't drawn: hundreds cost as little as ten. */
+.rows > li {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 3.25rem;
+}
+
+/*
+ * A session's link, and its buttons beside it: apart, so a tap is one or the other. 44 px wide each and next to each
+ * other, so a name keeps 200 px on the narrowest phone; each in a column of its own, also where the other one is missing.
+ */
+.item {
+	--picker-button: 2.75rem;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-auto-columns: var(--picker-button);
+	grid-auto-flow: column;
+	align-items: center;
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.item > .rename {
+	grid-column: 1 / -1;
+}
+
+.item > .row {
+	grid-column: 1;
+}
+
+.rowButton {
+	flex: none;
+	inline-size: 2.75rem;
+	min-inline-size: 2.75rem;
+	block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: 0;
+	color: var(--semantic-color-icon-secondary);
+}
+
+/* The session open now, its buttons too. */
+.item[data-current] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+/* A name being written, in the row's or the head's place, as tall as those; what went wrong below it. */
+.rename {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 3.25rem;
+}
+
+.renameField {
+	min-block-size: 2.75rem;
+	/* As the search's: see there. */
+	font-size: max(1rem, 16px);
+}
+
+.refused {
+	grid-column: 1 / -1;
+	padding-block-end: var(--semantic-dimension-space-gap-small);
+}
+
+/* Asked about: which one, seen beside the question. */
+.item[data-asked] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+/*
+ * The question over the sheet's foot (question.tsx). It takes no room of the grid's: the rows stay where they are.
+ * Placed by the rows of the projects and the bar, which stand above what the sheet has below the screen.
+ */
+.asking {
+	position: relative;
+	z-index: 1;
+	grid-row: 3 / 5;
+	grid-column: 1;
+	align-self: end;
+	block-size: 0;
+}
+
+.beside {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	block-size: 100vh;
+	background: var(--semantic-color-background-canvas);
+	opacity: 0.5;
+}
+
+.question {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-large);
+	padding-block-end: var(--picker-bar-end);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-primary);
+	background: var(--semantic-color-background-canvas);
+}
+
+.questionTitle,
+.questionText {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.questionTitle {
+	display: -webkit-box;
+	overflow: hidden;
+	font: var(--semantic-typography-ui-label);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.questionText {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* Delete ends at the middle: the rows' buttons, the pencils too, all stand right of it. */
+.answers {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-large);
+	margin-block-start: var(--semantic-dimension-space-gap-small);
+}
+
+.rows:empty {
+	display: none;
+}
+
+.row {
+	display: grid;
+	align-content: center;
+	box-sizing: border-box;
+	min-block-size: 3.25rem;
+	padding-block: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-gap-x-small);
+	border-radius: var(--semantic-dimension-radius-medium);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	text-decoration: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.row:active,
+.project:active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.row:focus-visible,
+.project:focus-visible,
+.choice:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
+}
+
+/* No taller than the words beside it, so a row keeps its height as a mark comes and goes. */
+.mark {
+	display: inline-flex;
+	align-items: center;
+	block-size: 1rem;
+}
+
+.mark:empty {
+	display: none;
+}
+
+.working {
+	color: var(--semantic-color-text-primary);
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: nowrap;
+}
+
+.line > svg {
+	flex: none;
+	inline-size: 14px;
+	block-size: 14px;
+}
+
+.line > :not(.place) {
+	flex: none;
+}
+
+.place {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.waiting {
+	color: var(--semantic-color-text-information);
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.label {
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-large);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.note {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-large);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	text-align: center;
+}
+
+/* The projects: scrolls sideways alone; a drag up or down on it is the sheet's. */
+.places {
+	grid-area: 3 / 1;
+	display: flex;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	overflow: auto hidden;
+	border: none;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+
+.choice {
+	flex: none;
+	min-block-size: 3.25rem;
+	padding: 0;
+	padding-inline: var(--semantic-dimension-space-gap-x-small);
+	border: none;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.pill {
+	display: block;
+	max-inline-size: 9rem;
+	padding-block: var(--semantic-dimension-space-gap-small);
+	padding-inline: var(--semantic-dimension-space-padding-large);
+	overflow: hidden;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-full);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.choice[aria-pressed="true"] > .pill {
+	border-color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-canvas);
+}
+
+/* The bar: two halves, so each is within reach of either hand's thumb. */
+.bar {
+	grid-area: 4 / 1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-inline: var(--semantic-dimension-space-padding-large);
+	padding-block-start: var(--semantic-dimension-space-gap-x-small);
+	padding-block-end: var(--picker-bar-end);
+}
+
+.bar[data-searching] {
+	grid-template-columns: minmax(0, 1fr) auto;
+	padding-block-start: var(--semantic-dimension-space-gap-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.search,
+.barButton {
+	min-block-size: 3.25rem;
+}
+
+/* The whole box is the field, so a tap anywhere in it writes there. */
+.search {
+	position: relative;
+	padding: 0;
+}
+
+.search > [aria-hidden] {
+	position: absolute;
+	inset-inline-start: var(--semantic-dimension-space-padding-medium);
+	pointer-events: none;
+}
+
+.search input {
+	align-self: stretch;
+	padding-inline: calc(2 * var(--semantic-dimension-space-padding-medium) + var(--semantic-dimension-size-icon))
+		var(--semantic-dimension-space-padding-medium);
+	/* 16 px at least: below it Safari zooms the page to a field that takes the focus. */
+	font-size: max(1rem, 16px);
+}
+
+.newSession {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-inline-size: 0;
+}
+
+.newLabel {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.newLabel > svg {
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+}
+
+.newPlace {
+	max-inline-size: 100%;
+	overflow: hidden;
+	font: var(--semantic-typography-ui-tertiary);
+	opacity: 0.8;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

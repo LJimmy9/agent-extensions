@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- The rail's markup as the coding app draws it (rail-sections.tsx, rail-pinned.tsx, rail-row-view.tsx), for rail-sessions.ts. Expected: P1,S1,S2,S3,S4 | n1=P1 n2=S1 n5=S4 n6=undefined n0=undefined cur=page --><html><body>
+<div data-coding-rail-scroll="">
+ <nav data-coding-rail="root">
+  <section data-coding-section="pi.coding.pinned-section">
+   <ul data-coding-pinned="root">
+    <li data-coding-pinned-item="P1"><div><a data-coding-row="P1" href="/p1">Pinned one</a></div></li>
+   </ul>
+  </section>
+  <section data-coding-section="jl.session-keys.keys"></section>
+  <section data-coding-section="pi.coding.places">
+   <nav data-coding-places="root"><ul>
+    <li data-coding-item="Place" data-coding-item-of="place"><div><a data-coding-row="Place" href="/place">Place</a></div>
+     <ul data-coding-level="Place">
+      <li data-coding-item="S1" data-coding-item-of="session"><div><a data-coding-row="S1" aria-current="page" href="/s1">One</a></div>
+        <ul data-coding-level="S1"><li data-coding-item="T1"><a data-coding-thing="T1" href="/t1">thing</a></li></ul></li>
+      <li data-coding-item="Sub" data-coding-item-of="place"><div><a data-coding-row="Sub" href="/sub">Folder</a></div>
+       <ul><li data-coding-item="S2" data-coding-item-of="session"><div><a data-coding-row="S2" href="/s2">Two</a></div></li></ul></li>
+      <li data-coding-item="S3" data-coding-item-of="session"><div><a data-coding-row="S3" href="/s3">Three</a></div></li>
+      <li data-coding-item="P1" data-coding-item-of="session"><div><a data-coding-row="P1" href="/p1">dup</a></div></li>
+     </ul></li>
+    <li data-coding-item="Other" data-coding-item-of="place"><div><a data-coding-row="Other" href="/o">Other</a></div>
+     <ul><li data-coding-item="S4" data-coding-item-of="session"><div><a data-coding-row="S4" href="/s4">Four</a></div></li></ul></li>
+   </ul>
+   <div data-coding-archive="open"><ul><li data-coding-archived-row="A1"><div>Archived</div></li></ul></div>
+   </nav>
+  </section>
+ </nav>
+</div>
+<pre id="out"></pre>
+<script>
+/* rail-sessions.ts, built to JS (bun build rail-sessions.ts --format=esm), its export list renamed `const __x = {…}` */
+const out = __x.railSessions().map(s => s.workspace).join(",") + " | n1=" + __x.nthRailSession(1)?.workspace + " n2=" + __x.nthRailSession(2)?.workspace + " n5=" + __x.nthRailSession(5)?.workspace + " n6=" + __x.nthRailSession(6)?.workspace + " n0=" + __x.nthRailSession(0)?.workspace + " cur=" + __x.nthRailSession(2)?.link.getAttribute("aria-current");
+document.getElementById("out").textContent = out;
+</script></body></html>

@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.clear",
+	"version": "0.1.0",
+	"title": "Clear context",
+	"description": "/clear in a session's message box: from the next message on, the agent sees none of the conversation so far. The session, its folder, model and tabs stay, and the messages stay readable above.",
+	"icon": "restart_alt",
+	"requires": ["pi.transcript", "pi.sessions", "pi.harness"]
+}

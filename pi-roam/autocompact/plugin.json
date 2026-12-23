@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.autocompact",
+	"version": "0.1.0",
+	"title": "Autocompact",
+	"description": "Summarizes a conversation's older messages once it reaches about 200,000 tokens, also on models that could take far more. For every session on this Pi, main agents and subagents.",
+	"icon": "compress",
+	"requires": ["pi.harness", "pi.providers"]
+}

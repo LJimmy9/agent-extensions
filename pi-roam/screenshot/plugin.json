@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.screenshot",
+	"version": "0.1.0",
+	"title": "Screenshot",
+	"description": "A camera button above the message box: one tap puts a picture of the page, as it looks at that moment, into the message you are writing, as an attached file. You add your words and send it.",
+	"icon": "image"
+}

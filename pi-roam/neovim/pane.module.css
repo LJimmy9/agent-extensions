@@ -1,0 +1,178 @@
+/*
+ * The pane: Neovim's picture from edge to edge in the page's own background, so that nothing marks where the page ends
+ * and the editor begins. Everything else lies quietly over it or under it.
+ */
+
+/* The view around it pads its content; this content does that itself, in Neovim's own colours. */
+div:has(> .pane, > div > .pane) {
+	padding: 0;
+}
+
+.pane {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	background: var(--semantic-color-background-canvas);
+	/* As large as the box it is given, never as its content: Neovim is told this size. */
+	contain: size;
+	overflow: hidden;
+	/* It has the keyboard only while there is nothing in it to type into. */
+	outline: none;
+}
+
+.screen {
+	position: relative;
+	flex: 1;
+	min-block-size: 0;
+	/* Neovim draws below, the page's notes above. */
+	isolation: isolate;
+	transition: opacity 150ms;
+}
+
+.screen[data-lost] {
+	opacity: 0.5;
+}
+
+.wait {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-secondary);
+	pointer-events: none;
+}
+
+/* Laid out as the terminal's empty pane is: centred, and scrolling where it is higher than the pane. */
+.state {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	overflow: auto;
+	padding-inline: var(--semantic-dimension-space-padding-xx-large);
+}
+
+.state .stateBody {
+	margin: auto;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	text-align: center;
+}
+
+.stateBody .stateActions {
+	justify-content: center;
+}
+
+.stateIcon {
+	color: var(--semantic-color-icon-secondary);
+}
+
+.stateIcon svg {
+	inline-size: var(--semantic-dimension-size-large);
+	block-size: var(--semantic-dimension-size-large);
+}
+
+.said {
+	margin: 0;
+	max-inline-size: 100%;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
+	text-align: start;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* One line over the picture's head: Neovim's own messages stand at its foot. */
+.note {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-start: var(--semantic-dimension-space-padding-medium);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: fit-content;
+	max-inline-size: calc(100% - 2 * var(--semantic-dimension-space-padding-x-large));
+	margin-inline: auto;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-large);
+	box-sizing: border-box;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-large);
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-secondary);
+}
+
+.keys {
+	display: flex;
+	flex: none;
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	padding-inline: var(--semantic-dimension-space-padding-xx-small);
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.key {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	block-size: 2.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-primary);
+	-webkit-tap-highlight-color: transparent;
+	-webkit-touch-callout: none;
+}
+
+.key[data-word] {
+	flex-grow: 1.35;
+	font: var(--semantic-typography-secondary);
+}
+
+/* The sign for a blank hangs below its line. */
+.space {
+	position: relative;
+	inset-block-start: -0.2em;
+}
+
+.key:active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
+
+.key[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-link);
+}
+
+/*
+ * Inside another app's page (Pi in Radius on an iPhone) the phone's keyboard moves the whole page up by where the field
+ * stands, and the page isn't told. The resume-keyboard plugin says that it is so and what is out of sight at the top: the
+ * field then stands at the picture's foot, so that the page's foot with the key row comes to stand on the keyboard, and
+ * the picture is as high as what is in sight.
+ */
+@supports (-webkit-touch-callout: none) {
+	@media (pointer: coarse) and ((width < 31rem) or (height < 31rem)) {
+		:global(:root[data-jl-framed]) .screen textarea {
+			/* biome-ignore-start lint/complexity/noImportantStyles: over the place at the cursor, set on the element. */
+			inset: auto auto 0 0 !important;
+			transform: none !important;
+			/* biome-ignore-end lint/complexity/noImportantStyles: over the place at the cursor, set on the element. */
+		}
+	}
+}
+
+:global(:root[data-jl-keyboard="assumed"]) .screen {
+	margin-block-start: auto;
+	max-block-size: calc(
+		100dvh -
+		var(--jl-keyboard-top, 0px) -
+		2.75rem -
+		var(--semantic-dimension-border-width-default)
+	);
+}

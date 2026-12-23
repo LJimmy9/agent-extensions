@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.session-keys",
+	"version": "0.1.0",
+	"title": "Session shortcuts",
+	"description": "Cmd+1 to Cmd+5 (Ctrl+1 to Ctrl+5 off a Mac) open the first five sessions the coding app's rail lists, counted top to bottom as the rail shows them (pinned first, then the projects' open levels), skipping place headings."
+}

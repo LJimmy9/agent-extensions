@@ -1,0 +1,249 @@
+-- Every key, by typing it, and that the list of keys is complete.
+local t = require("lib")
+
+local tried = {}
+
+-- Text and cursor in, keys, then what must hold.
+local function with(e, lines, cursor)
+    e:type("<Esc>")
+    e:lua("vim.cmd('silent! only | enew!') vim.bo.filetype = '' vim.api.nvim_buf_set_lines(0, 0, -1, false, ...)", lines)
+    e:request("nvim_win_set_cursor", 0, cursor or { 1, 0 })
+end
+
+local function try(e, key, typed)
+    tried[key] = true
+    e:type(typed or (key:gsub("<leader>", "<Space>")))
+end
+
+local function many(count, text)
+    local lines = {}
+    for n = 1, count do
+        lines[n] = (text or "line") .. " " .. n
+    end
+    return lines
+end
+
+t.test("keys: every one does what it says", function()
+    local folder = t.folder({ ["a.lua"] = "local one = 1\nprint(one)\n", ["src/b.txt"] = "b\n" })
+    local e = t.start({ cwd = folder, columns = 90, lines = 30 })
+    with(e, { "   hello world  " }, { 1, 8 })
+    try(e, "H")
+    t.equal(e:cursor(), { 1, 3 })
+    try(e, "L")
+    t.equal(e:cursor(), { 1, 13 })
+
+    with(e, { ("word "):rep(60), "second" })
+    try(e, "j")
+    t.equal(e:cursor()[1], 1, "j goes a screen line down")
+    try(e, "k")
+    t.equal(e:cursor(), { 1, 0 })
+    e:type("1j")
+    t.equal(e:cursor()[1], 2, "with a count by real lines")
+
+    with(e, many(200))
+    try(e, "<C-d>")
+    local line, middle = e:cursor()[1], e:lua("return vim.fn.winline() / vim.fn.winheight(0)")
+    assert(line > 10 and middle > 0.35 and middle < 0.65, "half a page, centred")
+    e:type("<C-d>")
+    try(e, "<C-u>")
+    t.equal(e:cursor()[1], line)
+
+    with(e, { "foo bar", "bar foo", "foo" })
+    try(e, "M")
+    t.equal(e:cursor(), { 2, 4 }, "the next foo")
+    with(e, { "a-b x", "y a-b" })
+    e:type("vll")
+    try(e, "M")
+    t.equal(e:cursor()[1], 2, "the next place of the selection")
+
+    with(e, { "f(a, (b))" }, { 1, 1 })
+    try(e, "m")
+    t.equal(e:cursor(), { 1, 8 })
+
+    with(e, { "one", "two" })
+    e:type("yiwjviw")
+    try(e, "p")
+    t.equal(e:lines(), { "one", "one" })
+    t.equal(e:lua("return vim.fn.getreg('+')"), "one", "the clipboard keeps what was copied")
+
+    with(e, { "aa aa", "aa" })
+    try(e, "gL")
+    e:type("ciwxx<Esc>")
+    t.equal(e:lines(), { "xx xx", "xx" }, "a cursor on every match")
+    e:type("<C-l>")
+    with(e, { "aa", "bb", "cc" })
+    e:type("Vj")
+    try(e, "gl")
+    e:type("Ix<Esc>")
+    t.equal(e:lines(), { "xaa", "xbb", "cc" }, "a cursor on every selected line")
+    e:type("<C-l>")
+
+    for _, key in ipairs({ "-", "<leader>er" }) do
+        with(e, { "" })
+        e:type(":e src/b.txt<CR>")
+        try(e, key)
+        t.equal(e:lua("return vim.bo.filetype"), "pi-files")
+        t.equal(e:request("nvim_get_current_line"), "b.txt")
+    end
+    e:type(":e src/b.txt<CR>x")
+    try(e, "<leader>ss")
+    t.equal(t.read(folder .. "/src/b.txt"), "\n")
+    e:type(":split<CR>")
+    try(e, "<leader>qq")
+    t.equal(e:lua("return vim.fn.winnr('$')"), 1)
+
+    for key, words in pairs({
+        ["<leader>ff"] = "Find files", ["<leader>fb"] = "Find open files", ["<leader>fo"] = "utline", ["<leader>fg"] = "Search in files",
+        ["<leader>fr"] = "Recent files", ["<leader>fc"] = "changed in git", ["<leader>fk"] = "keys",
+    }) do
+        try(e, key)
+        assert(e:shows(words), key .. " shows " .. words .. "\n" .. table.concat(e:screen(), "\n"))
+        e:type("<Esc>")
+    end
+
+    with(e, { "one", "two", "three" })
+    try(e, "<leader>cq", " cqlook<CR>")
+    e:type("j2 cq<CR>")
+    e:type("Vj cqboth<CR>")
+    try(e, "<leader>cm", " cmplain words<CR>")
+    e:type(" cq<C-c>")
+    e:type(" cm<CR>")
+    t.equal(#e:sent("chat"), 4, "a cancelled quote and an empty message send nothing")
+    t.equal(e:sent("chat")[4][2].text, "plain words")
+    try(e, "<leader>cc")
+    t.equal(#e:sent("leave"), 1)
+
+    with(e, { "x" })
+    for _, key in ipairs({ "<leader>dd", "<leader>dr", "<leader>dk" }) do
+        try(e, key)
+        assert(e:shows("did not change on disk"), key .. "\n" .. table.concat(e:screen(), "\n"))
+    end
+
+    try(e, "<C-f>")
+    t.equal(e:lua("return vim.fn.getcmdwintype()"), ":")
+    e:type("q")
+    t.equal(e:lua("return vim.fn.getcmdwintype()"), "", "q closes it")
+    e:type("V<C-f>")
+    assert(e:request("nvim_get_current_line"):find("'<,'>", 1, true), "with the selection's range")
+    e:type("<Esc>q")
+
+    e:type(":help<CR>q")
+    t.equal(e:lua("return vim.fn.winnr('$')"), 1, "q closes help")
+
+    e:type(":terminal cat<CR>i")
+    t.equal(e:mode(), "t")
+    try(e, "<Esc>")
+    t.equal(e:mode(), "nt")
+    e:type(":bdelete!<CR>")
+
+    with(e, { "changed" })
+    try(e, "ZR")
+    assert(e:shows("Not restarted. Unsaved"), "ZR says what is unsaved")
+    e:lua("for _, b in ipairs(vim.api.nvim_list_bufs()) do vim.bo[b].modified = false end")
+    e:type("ZR")
+    t.equal(#e:sent("restart"), 1)
+
+    for _, key in ipairs({ "<D-s>", "<D-c>", "<D-x>", "<D-z>", "<D-S-z>" }) do
+        tried[key] = true -- the test below
+    end
+    for _, each in ipairs(e:lua("return require('pi.keys').list")) do
+        assert(tried[each.key], each.key .. " was not tried")
+        assert(each.desc ~= "", each.key .. " says what it does")
+    end
+end)
+
+t.test("keys: Cmd in every mode", function()
+    local folder = t.folder({ ["a.txt"] = "one\ntwo\nthree\n" })
+    local e = t.start({ cwd = folder })
+    local function clipboard()
+        return t.read(e.home .. "/clipboard")
+    end
+    e:type(":e a.txt<CR>")
+    e:type("<D-c>", 60)
+    t.equal(clipboard(), "one\n", "the line without a selection")
+    e:type("jviw<D-c>", 60)
+    t.equal(clipboard(), "two")
+    e:type("<Esc>A!")
+    e:type("<D-s>")
+    t.equal(e:mode(), "i", "saving keeps the mode")
+    t.equal(t.read(folder .. "/a.txt"), "one\ntwo!\nthree\n")
+    e:type("<D-z>")
+    t.equal({ e:lines()[2], e:mode() }, { "two", "i" })
+    e:type("<D-S-z>")
+    t.equal(e:lines()[2], "two!")
+    e:type("<Esc>gg<D-x>", 60)
+    t.equal(e:lines(), { "two!", "three" })
+    t.equal(clipboard(), "one\n")
+    e:type("viw<D-x>", 60)
+    t.equal(e:lines(), { "!", "three" })
+    e:type("<D-z><D-z>")
+    t.equal(e:lines(), { "one", "two!", "three" })
+    e:type("v<D-s>")
+    t.equal(e:mode(), "v")
+    e:type("<Esc>:abc<D-c><D-s>", 60)
+    t.equal({ clipboard(), e:mode() }, { "abc", "c" })
+    e:type("<Esc> ff<D-s><D-c>x")
+    assert(e:shows("Nothing to save") or e:shows("There is nothing to save here"))
+    e:type("<Esc>")
+end)
+
+t.test("keys: the shape of a quote", function()
+    local folder = t.folder({ ["src/a.ts"] = "const x = 1\n\n// ```\n", ["b`c.txt"] = "x" })
+    local e = t.start({ cwd = folder })
+    local function last()
+        local sent = e:sent("chat")
+        return sent[#sent][2].text
+    end
+    e:type(":e src/a.ts<CR> cq  why?  <CR>")
+    t.equal(last(), "> `src/a.ts:1`\n>\n> ```ts\n> const x = 1\n> ```\n\nwhy?")
+    e:type("gg3 cq<CR>")
+    t.equal(last(), "> `src/a.ts:1-3`\n>\n> ````ts\n> const x = 1\n>\n> // ```\n> ````")
+    assert(e:shows("3 lines for the message box"))
+    e:type("- cq<CR>")
+    t.equal(last(), "> `src/a.ts`")
+    e:type("- cqhm<CR>")
+    t.equal(last(), "> `src/`\n\nhm")
+    e:type(":enew<CR>ihi<Esc> cq<CR>")
+    assert(last():match("^> `nvim://buffer/%d+:1%?server="), last())
+    -- No page: to the clipboard
+    local alone = t.start({ cwd = folder, page = false })
+    alone:type(":e src/a.ts<CR> cq<CR>", 80)
+    assert(t.read(alone.home .. "/clipboard"):find("src/a.ts:1", 1, true))
+    assert(alone:shows("no chat is attached"))
+end)
+
+t.test("keys: the clipboard of a page on another machine", function()
+    local e = t.start({ page = { here = false } })
+    e:lua("vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'one', 'two' })")
+    e:type("yy")
+    t.equal(e:sent("clipboard")[1][2].text, "one\n")
+    e:type("jdd")
+    t.equal(#e:sent("clipboard"), 1, "a delete is not sent")
+    e:type("p")
+    t.equal(e:lines(), { "one", "two" }, "but p has it")
+    e:type('gg"+dd')
+    t.equal(#e:sent("clipboard"), 2, "an explicit + is")
+    e:lua("require('pi.host').clipboard('from the page')")
+    e:type("p")
+    assert(table.concat(e:lines(), "\n"):find("from the page", 1, true))
+    t.equal(t.read(e.home .. "/clipboard"), "", "the machine's own clipboard is not touched")
+end)
+
+t.test("keys: undo and redo while typing keep the cursor at the change", function()
+    local e = t.start()
+    with(e, { "one", "two", "three four", "five" }, { 3, 5 })
+    e:type("anew")
+    t.equal(e:lines()[3], "three newfour")
+    e:type("<D-z>")
+    t.equal({ e:lines()[3], e:cursor(), e:mode() }, { "three four", { 3, 6 }, "i" })
+    e:type("<D-S-z>")
+    t.equal({ e:lines()[3], e:cursor(), e:mode() }, { "three newfour", { 3, 9 }, "i" })
+    e:type("<D-S-z>")
+    t.equal(e:cursor(), { 3, 9 }, "with nothing left to redo it stays")
+    e:type("X")
+    t.equal(e:lines()[3], "three newXfour")
+    with(e, { "one", "two" }, { 1, 0 })
+    e:type("oüber")
+    e:type("<D-z><D-S-z>")
+    t.equal({ e:lines(), e:cursor() }, { { "one", "über", "two" }, { 2, 5 } })
+end)

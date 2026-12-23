@@ -1,0 +1,20 @@
+-- The keys inside the file viewer: key, action (a function in files/init.lua),
+-- what it does.
+return {
+    { "<CR>", "enter", "Open the file or folder" },
+    { "-", "up", "The folder above" },
+    { "_", "top", "The project folder" },
+    { "g.", "toggle_hidden", "Show or hide dotfiles" },
+    { "gs", "next_sort", "Change the sort order" },
+    { "<C-p>", "preview", "Preview on or off" },
+    { "<C-v>", "vertical", "Open in a split beside" },
+    { "<C-s>", "horizontal", "Open in a split below" },
+    { "<C-h>", "horizontal", "Open in a split below" },
+    { "<C-t>", "tab", "Open in a tab" },
+    { "gx", "system", "Open in the system app" },
+    { "`", "cd", "Set as working folder" },
+    { "g~", "tab_cd", "The same, for this tab" },
+    { "<C-l>", "refresh", "Read the folder again" },
+    { "<C-c>", "close", "Back to the file" },
+    { "g?", "help", "These keys" },
+}

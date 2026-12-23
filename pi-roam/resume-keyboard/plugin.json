@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.resume-keyboard",
+	"version": "0.2.0",
+	"title": "Phone keyboard",
+	"description": "On a phone, the message box stands right above the on-screen keyboard, also in Radius, and coming back to Pi leaves the keyboard closed until you tap a field."
+}

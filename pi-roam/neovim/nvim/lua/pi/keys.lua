@@ -1,0 +1,88 @@
+-- Every global key. One line per key: modes, key, what it does, description.
+-- Change, add or remove them here; <leader>fk shows this list.
+-- The keys inside the file viewer and the finder are in files/keys.lua and
+-- find/keys.lua.
+local M = { list = {} }
+
+local group = ""
+
+local function section(name)
+    group = name
+end
+
+local function key(modes, lhs, rhs, desc, options)
+    options = vim.tbl_extend("force", { desc = desc }, options or {})
+    vim.keymap.set(vim.split(modes, ""), lhs, rhs, options)
+    M.list[#M.list + 1] = { group = group, modes = modes, key = lhs, desc = desc }
+end
+
+-- Loads the module only when the key is pressed.
+local function call(module, name, ...)
+    local arguments = { ... }
+    return function()
+        require(module)[name](unpack(arguments))
+    end
+end
+
+function M.setup()
+    M.list = {}
+
+    section("Moving")
+    key("nx", "H", "_", "First non-blank")
+    key("nx", "L", "g_", "Last non-blank")
+    key("nx", "j", "v:count == 0 ? 'gj' : 'j'", "Down a screen line", { expr = true })
+    key("nx", "k", "v:count == 0 ? 'gk' : 'k'", "Up a screen line", { expr = true })
+    key("n", "<C-d>", "<C-d>zz", "Half a page down")
+    key("n", "<C-u>", "<C-u>zz", "Half a page up")
+    key("nx", "M", "*", "Search this word", { remap = true })
+    key("nx", "m", "%", "Matching bracket", { remap = true }) -- remove this line to have m set marks again
+
+    section("Editing")
+    key("x", "p", "P", "Paste, keep the copy")
+    key("n", "gl", "Q", "Add or remove a cursor")
+    key("x", "gl", "Q", "A cursor on every line")
+    key("n", "gL", "zq*", "Cursors on this word")
+    key("x", "gL", "zq*", "Cursors on the selection")
+
+    section("Files")
+    key("n", "-", call("pi.files", "open_here"), "The folder of this file")
+    key("n", "<leader>er", call("pi.files", "open_here"), "The folder of this file")
+    key("n", "<leader>ss", call("pi.edit", "save"), "Save")
+    key("n", "<leader>qq", "<cmd>q<cr>", "Quit this window")
+
+    section("Finding")
+    key("n", "<leader>ff", call("pi.find", "open", "files"), "Find files")
+    key("n", "<leader>fb", call("pi.find", "open", "buffers"), "Find open files")
+    key("n", "<leader>fo", call("pi.find", "open", "outline"), "Outline of this file")
+    key("n", "<leader>fg", call("pi.find", "open", "text"), "Search in files")
+    key("n", "<leader>fr", call("pi.find", "open", "recent"), "Recent files")
+    key("n", "<leader>fc", call("pi.find", "open", "changed"), "Files changed in git")
+    key("n", "<leader>fk", call("pi.find", "open", "keys"), "All keys")
+
+    section("Chat")
+    key("n", "<leader>cq", call("pi.quote", "normal"), "Quote this line")
+    key("x", "<leader>cq", call("pi.quote", "visual"), "Quote the selection")
+    key("n", "<leader>cm", call("pi.quote", "message"), "Message to the chat")
+    key("n", "<leader>cc", call("pi.host", "leave"), "Back to the message box")
+
+    section("Changed on disk")
+    key("n", "<leader>dd", call("pi.disk", "diff"), "Compare with the disk")
+    key("n", "<leader>dr", call("pi.disk", "reload"), "Take the file on disk")
+    key("n", "<leader>dk", call("pi.disk", "keep"), "Keep my text")
+
+    section("Neovim")
+    key("nx", "<C-f>", "q:", "Command history")
+    vim.keymap.set("x", "<C-f>", ":<C-f>", { desc = "Command history" }) -- with the selection's range
+    key("t", "<Esc>", "<C-\\><C-n>", "Leave terminal mode")
+    key("n", "ZR", call("pi.host", "restart"), "Restart Neovim")
+
+    -- The Cmd keys the page hands over
+    section("Mac")
+    key("nxsoict", "<D-s>", call("pi.edit", "save"), "Save")
+    key("nxsoict", "<D-c>", call("pi.edit", "copy"), "Copy selection or line")
+    key("nxsoict", "<D-x>", call("pi.edit", "cut"), "Cut selection or line")
+    key("nxsoict", "<D-z>", call("pi.edit", "undo"), "Undo")
+    key("nxsoict", "<D-S-z>", call("pi.edit", "redo"), "Redo")
+end
+
+return M
