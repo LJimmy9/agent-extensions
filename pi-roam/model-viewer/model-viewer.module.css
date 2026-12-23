@@ -1,0 +1,129 @@
+/* The model across the File pane, its facts and controls under it. The canvas is clear: the pane's own ground shows. */
+
+.viewer {
+	display: flex;
+	flex-direction: column;
+	/* Where the File pane's body can't be measured (`useFilledPane`). */
+	block-size: 70vh;
+	min-block-size: 12rem;
+	min-inline-size: 0;
+}
+
+/* In a list, where the reader scrolls past it: a box whose height the list may set. */
+.viewer[data-inline] {
+	block-size: var(--model-viewer-height, 300px);
+	min-block-size: 0;
+}
+
+/* The canvas lies over its place, so its size never holds the place open. */
+.stage {
+	position: relative;
+	flex: 1;
+	min-block-size: 0;
+}
+
+.stage canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	cursor: grab;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.viewer[data-inline] .stage:not([data-held]) canvas {
+	cursor: pointer;
+}
+
+/* The still picture of a model put away keeps its shape in a box of another. */
+.stage canvas[data-model-still] {
+	object-fit: contain;
+}
+
+.stage[data-held] {
+	outline: 1px solid var(--semantic-color-border-information);
+	outline-offset: -1px;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.press {
+	position: absolute;
+	z-index: 1;
+	inset-block-end: 0;
+	inset-inline-start: 0;
+	pointer-events: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.stage canvas:active {
+	cursor: grabbing;
+}
+
+.stage canvas:focus {
+	outline: none;
+}
+
+.stage canvas:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.note {
+	flex: none;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+.bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	min-block-size: var(--semantic-dimension-size-large);
+}
+
+.facts {
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.clips {
+	min-inline-size: 0;
+	max-inline-size: 40%;
+	min-block-size: var(--semantic-dimension-size-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-overflow: ellipsis;
+}
+
+.clips option {
+	background: Canvas;
+	color: CanvasText;
+}
+
+.button {
+	flex: none;
+}
+
+.bar[data-narrow] .button,
+.bar[data-narrow] .clips {
+	min-block-size: var(--semantic-dimension-size-x-large);
+	min-inline-size: var(--semantic-dimension-size-x-large);
+}
+
+/* iOS zooms the page into a field with smaller text. */
+.bar[data-narrow] .clips {
+	font-size: 1rem;
+}

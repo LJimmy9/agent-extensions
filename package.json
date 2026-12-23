@@ -6,6 +6,7 @@
 	"workspaces": [
 		"pi-roam/autocompact",
 		"pi-roam/clear",
+		"pi-roam/model-viewer",
 		"pi-roam/neovim",
 		"pi-roam/quote-selection",
 		"pi-roam/resume-keyboard",
@@ -17,6 +18,7 @@
 		"plugins": [
 			"pi-roam/autocompact",
 			"pi-roam/clear",
+			"pi-roam/model-viewer",
 			"pi-roam/neovim",
 			"pi-roam/quote-selection",
 			"pi-roam/resume-keyboard",
