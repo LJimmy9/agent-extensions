@@ -9,10 +9,7 @@
 // `split`), `data-change` (a row of it, or a half of a split pair: `same`, `add`, `remove`, `empty`), `data-vcs-line`
 // (a line's number, `old:38`), `data-vcs-hunk` (a hunk's head).
 
-import { codeSpan, fenced, isQuoted, selectionMarkdown, wholeChips } from "./quote-markdown.ts";
-
-/** A quote: its Markdown, its words on one line (for the card), and the ranges it quotes (kept marked meanwhile). */
-export type Quote = { readonly markdown: string; readonly excerpt: string; readonly marks: readonly Range[] };
+import { codeSpan, fenced, selectionMarkdown } from "./quote-markdown.ts";
 
 /** The words a quote of the Changes pane writes: the mark after lines of the file before the change. */
 export type DiffWords = { readonly before: string };
@@ -55,22 +52,17 @@ type Piece =
 	| { readonly kind: "lines"; readonly file: string; readonly diff: Element; lines: (Line | Hunk)[] }
 	| { readonly kind: "text"; readonly range: Range };
 
-/** The quote of `range`, a selection in the Changes pane. */
-export function changesQuote(range: Range, words: DiffWords): Quote {
+/** `range`, a selection in the Changes pane, as Markdown. */
+export function changesQuote(range: Range, words: DiffWords): string {
 	const units = unitsOf(range);
 	// Neither lines nor a hunk's head: words of the pane, its paths among them.
-	if (!units.some((unit) => unit.kind === "line" || unit.kind === "hunk")) return wordsQuote(range);
+	if (!units.some((unit) => unit.kind === "line" || unit.kind === "hunk")) return selectionMarkdown(range);
 	const pieces = piecesOf(units);
 	const markdown: string[] = [];
-	const excerpt: string[] = [];
-	const marks: Range[] = [];
 	for (const piece of pieces) {
 		if (piece.kind === "text") {
 			const text = selectionMarkdown(piece.range);
-			if (text === "") continue;
-			markdown.push(text);
-			excerpt.push(text);
-			marks.push(piece.range);
+			if (text !== "") markdown.push(text);
 			continue;
 		}
 		const lines = sideOf(piece.lines, range);
@@ -79,10 +71,7 @@ export function changesQuote(range: Range, words: DiffWords): Quote {
 		const only = lines.length === 1 ? lines[0] : undefined;
 		// A part of one line: that part, as a code span.
 		if (only?.kind === "line" && !whole(only)) {
-			const part = only.part.toString();
-			markdown.push(`${codeSpan(label)}: ${codeSpan(part)}`);
-			excerpt.push(`${label} ${part}`);
-			marks.push(only.part);
+			markdown.push(`${codeSpan(label)}: ${codeSpan(only.part.toString())}`);
 			continue;
 		}
 		const changed = lines.some((line) => line.kind === "hunk" || line.change !== "same");
@@ -90,40 +79,9 @@ export function changesQuote(range: Range, words: DiffWords): Quote {
 			line.kind === "hunk" ? line.text : `${changed ? SIGNS[line.change] : ""}${line.text}`,
 		);
 		markdown.push(`${codeSpan(label)}\n${fenced(code.join("\n"), changed ? "diff" : languageOf(piece.file))}`);
-		excerpt.push(`${label} ${lines.map((line) => line.text).join(" ")}`);
-		for (const line of lines) marks.push(contentsOf(line.kind === "line" ? line.code : line.row));
 	}
-	return { markdown: markdown.join("\n\n"), excerpt: oneLine(excerpt.join(" ")), marks };
+	return markdown.join("\n\n");
 }
-
-/** A quote of words alone, as in a transcript. */
-export function wordsQuote(range: Range): Quote {
-	return { markdown: selectionMarkdown(range), excerpt: wordsOf(range), marks: [range] };
-}
-
-/** The words of `range` on one line, a space between what stands apart on the page: items, cells, paragraphs. */
-function wordsOf(selected: Range): string {
-	const range = wholeChips(selected);
-	const around = elementOf(range.commonAncestorContainer);
-	if (around === null) return oneLine(range.toString());
-	const walker = document.createTreeWalker(around, NodeFilter.SHOW_TEXT);
-	const words: string[] = [];
-	let block: Element | null = null;
-	while (walker.nextNode()) {
-		const text = walker.currentNode as Text;
-		if (!range.intersectsNode(text) || !isQuoted(text)) continue;
-		const from = text === range.startContainer ? range.startOffset : 0;
-		const to = text === range.endContainer ? range.endOffset : text.data.length;
-		const now = text.parentElement?.closest(APART) ?? null;
-		if (now !== block) words.push(" ");
-		block = now;
-		words.push(text.data.slice(from, to));
-	}
-	return oneLine(words.join(""));
-}
-
-/** What stands on a line or in a place of its own. */
-const APART = "p, li, td, th, h1, h2, h3, h4, h5, h6, pre, div, blockquote, summary, dt, dd";
 
 /** The signs of the changes, as a diff writes them. */
 const SIGNS: Record<Change, string> = { same: " ", add: "+", remove: "-" };
@@ -327,8 +285,4 @@ function clipTo(part: Range, range: Range): Range {
 
 function elementOf(node: Node): Element | null {
 	return node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-}
-
-function oneLine(text: string): string {
-	return text.replace(/\s+/g, " ").trim();
 }

@@ -4,17 +4,9 @@ Select any part of a conversation's transcript, or of a session's Changes pane, 
 
 ## Using it
 
-Select words anywhere in a transcript: your messages, the agent's answers, other people's messages, in a session's view, the coding app or a subagent's pane. A **Quote** pill pops up above the selection's end. Press it and a card opens right below the selection: what you quoted, and a field for your message. **Enter** (or **Add to message**) puts the quote, as a Markdown blockquote, and your message into that conversation's composer, on a paragraph of its own after anything already in the draft; **Shift+Enter** writes a new line, **Esc** or a click elsewhere closes the card. The quoted words stay highlighted while you write.
+Select words anywhere in a transcript: your messages, the agent's answers, other people's messages, in a session's view, the coding app or a subagent's pane. A **Quote** pill pops up above the selection's end. Press it and the words stand as a Markdown quote in that conversation's own message box, with the caret under them. Write on there: mentions, files, Send, Queue and the kept draft are the message box's own.
 
-To send right away, the card adds the quote and your message and then sends all the composer holds, as the composer itself would:
-
-| Keys in the card | Click on Add to message | What happens |
-| --- | --- | --- |
-| **Enter** | click | Added to the composer, not sent. |
-| **Cmd+Enter** (Ctrl+Enter) | Cmd-click (Ctrl-click) | Sent, **steering**: an agent that is working takes it at its next step. |
-| **Option+Enter** (Alt+Enter) | Option-click (Alt-click) | **Queued**: sent when the agent's run ends. To an agent that is not working, it just sends. |
-
-The card's keys are its own, fixed as above; the composer's Send and Queue keys stay yours to change in the keys editor.
+The quote goes in where the draft's caret was, on a line of its own, as Pi's own Quote puts a selection there; at the end if there was no caret yet. What you wrote before stays. Quote again for the next one, and write between them.
 
 The quote keeps the answer's Markdown: code spans and fenced code blocks, lists, emphasis, links, headings, quotes and tables. A selection inside one code block is quoted as that code, fenced. File and people chips are quoted as the words they show. The transcript's own controls (Copy, Quote, times) are left out.
 
@@ -22,14 +14,9 @@ The quote keeps the answer's Markdown: code spans and fenced code blocks, lists,
 
 A phone draws its own menu (Copy, Look Up, …) around text selected with a finger, over the page: right above the selection, or below it where there is no room above. No page can move it. So for a finger the pill is larger and stands **below** the selection, clear of the handles and of that menu. Near the message box it moves closer and to the side; where nothing fits below, it goes above the phone's menu; and for a selection that fills the screen it stands at the bottom, over the text but never on its last line. It goes while a handle is dragged and comes back a moment after. A selection made with a mouse keeps the pill above it, on a touch screen too.
 
-A tap on the pill opens the same small card right under the words, wherever they are: the chat or Changes. As the keyboard comes, the card moves up to stay in sight above it, with its field and buttons; where little room is left, as with the phone on its side, it lies over the message box. The message box and your draft stay as they are.
+A tap on the pill puts the quote into the message box and opens the phone's keyboard, with the message box above it.
 
-- **Add to message** puts the quote and your reply at the end of the message box, without opening the keyboard there. You stay where you were reading, so you can collect several quotes, then send them together.
-- **Return** writes a new line. **Cancel** closes the card.
-- What you wrote is kept as a draft is, on this device: it is there again after another session, a reload or a plugin's update.
-- With a keyboard of its own on a tablet, Cmd+Enter (Ctrl+Enter) sends, Option+Enter (Alt+Enter) queues and Esc closes.
-
-With a mouse the card in a diff opens between the lines, pushing the code below it down; on a phone it lies over them. There the Changes tab stands in the chat's place: Changes stays in front, and a note says the quote was added to the message.
+There the Changes tab stands in the chat's place. Quote then adds to the end of the message and leaves you in Changes, where you were: no keyboard, no other tab. **Added to message** shows for a moment where you pressed, and a screen reader says it. So you can collect several quotes, lines and files alike, and find them all in the message box, in order, when you go to Chat.
 
 ### In the Changes pane
 
@@ -75,7 +62,7 @@ The pane's head gets one button, before the Unified/Split switch and Refresh, th
 
 The changes plugin (`jl.changes`) replaces Pi's Changes pane with one of its own. It is not published here, and nothing else needs it. With it the pane has a second side, **All files**, the folder's own tree. Its files take checks and quotes in the same way. Each side keeps its own picks. The button in the head only collapses there (folders and files): opening all would read the whole folder. Commit is offered under Changes alone.
 
-While files are picked, a bar over the pane's bottom says how many, with **Quote** and **Clear**. Quote opens the same card at the bar; the quote lists the files in the pane's order, each with its lines added and removed:
+While files are picked, a bar over the pane's bottom says how many, with **Quote** and **Clear**. Quote puts them into the message box: a list of the files in the pane's order, each with its lines added and removed:
 
 ```markdown
 > - `plugins/quote-selection/README.md` (+28 −2)
@@ -86,15 +73,15 @@ With that changes plugin showing uncommitted changes, the bar has **Commit** too
 
 Once quoted or committed, the files are no longer picked. The picks last while the pane does (not across a reload). The bar shows from the same composer the pane quotes into (below). With a mouse and no chat beside the pane there is none.
 
-With the changes plugin and worked by touch, on a phone say, the bar is the last line of the pane (in Pi's own pane it floats, as for a mouse), with buttons for a thumb in both; the list ends above it. It shows with the chat behind Changes, too. **Quote** opens the card; its note goes into the draft of the chat behind, after what is written there, and Changes stays in front. **Commit** opens the changes plugin's card right above the keyboard. A press that picks a file presses nothing else, whatever it brings under the finger, the second of a double tap included; a row picked at the pane's foot scrolls clear of the bar. For a finger a check is as high as its row and 40 px wide. A drag held over the bar goes on down the list.
+With the changes plugin and worked by touch, on a phone say, the bar is the last line of the pane (in Pi's own pane it floats, as for a mouse), with buttons for a thumb in both; the list ends above it. It shows with the chat behind Changes, too. **Quote** adds the files to the message behind and stays in Changes, as above. **Commit** opens the changes plugin's card right above the keyboard. A press that picks a file presses nothing else, whatever it brings under the finger, the second of a double tap included; a row picked at the pane's foot scrolls clear of the bar. For a finger a check is as high as its row and 40 px wide. A drag held over the bar goes on down the list.
 
 The button shows only where you may write: it is a part of the composer (`ComposerParts`, slot `controls`, drawing nothing beside Send), and quotes into the composer that stands with the transcript the selection is in.
 
 ## How it works
 
 - `web.tsx`: the composer part. It follows the page's selection and shows the button, in a portal, while the selection lies in the transcript that shares its conversation's view (`[data-attach-drop]`), or in the Changes pane of its session frame when it is the composer that pane quotes into.
-- `quote-card.tsx`: the card, one for mouse and touch. Among a diff's lines, for a mouse, it is drawn into an element put between them, else it floats over the page. `kept-note.ts`: what the card holds, a page slot as Pi's own drafts are. `second-tap.ts`: the double tap. `touch.ts`: whether the page is worked by touch.
-- `touch-place.ts`: where the pill stands for a selection made with a finger, and the card above the keyboard: plain functions of boxes and the room the phone's menu and handles take (tested in `test/`).
+- `second-tap.ts`: the double tap. `touch.ts`: whether the page is worked by touch.
+- `touch-place.ts`: where the pill stands for a selection made with a finger: plain functions of boxes and the room the phone's menu and handles take (tested in `test/`).
 - `diff-markdown.ts`: a selection in the Changes pane as a quote, from the vcs plugin's marks (`data-vcs-file`, `data-vcs-diff`, `data-change`, `data-vcs-line`, `data-vcs-hunk`): its lines as labelled code, the rest through `quote-markdown.ts`.
 - `quote-markdown.ts`: a DOM selection as Markdown, and Markdown as a blockquote.
 - The icons are from Material Symbols (Apache-2.0). See `THIRD-PARTY-NOTICES.md`.
@@ -109,19 +96,17 @@ The vcs plugin's pane is drawn by React; the checks are this plugin's own elemen
 
 For the Changes pane, every composer's part puts a mark (`data-quote-selection-mark`) where it is; a selection in the pane (`[data-coding-view="side:pi.vcs.changes"]`) is offered by the one composer of its frame (`[data-coding-session]`) that `composerFor` picks, so one pill shows however many composers the frame holds.
 
-A selection made with a finger (the last pointer pressed was no mouse) is followed by `selectionchange` alone, at rest for a moment before its pill shows: a phone may send no word of the finger lifting off a long press, and none of a handle's drag. The card opens as the finger lifts off the pill (`touchend`, its click held back): iOS gives no click for a tap on selected text, and may drop the selection first.
+A selection made with a finger (the last pointer pressed was no mouse) is followed by `selectionchange` alone, at rest for a moment before its pill shows: a phone may send no word of the finger lifting off a long press, and none of a handle's drag. It quotes as the finger lifts off the pill (`touchend`, its click held back): iOS gives no click for a tap on selected text, and may drop the selection first.
 
-In Radius's frame a page can't see the phone's keyboard: no size changes, nothing is sent. The phone itself moves the outer page to the field with the focus, but only for one focused without `preventScroll`, so the card focuses its field plainly, in the tap that opened it.
+The quote goes in through Elanor's `ComposerActions` (`insert` with `startLine`, then `focus`), what `ComposerHandle.quote` does for a selection; that handle goes to the composer's own view alone. The focus is given in the tap, as a phone's keyboard comes only then. For a message box out of sight behind Changes it is inserted at the draft's end (`at: "end"`), parted from what is there by a blank line (`gapAfter`, tested in `test/`), with no focus; Elanor's `announce` says it was added. Keeping the message box above the keyboard is Pi's and the resume-keyboard plugin's part.
 
 ### For another plugin's part
 
 A part of another plugin can be quoted from as the transcript is (`places.ts`):
 
 - `data-quote-region` on the element that scrolls it, inside the view of a composer (`[data-attach-drop]`).
-- Diffs marked as the Changes pane's (`data-vcs-file`, `data-vcs-diff`, `data-change`, `data-vcs-line`) are quoted with their path and lines. `data-quote-after` on another block puts the card right after it.
-- The event `jl.quote-selection:picked`, bubbling, with `detail: { range }`, offers whole lines picked by a tap; `range: null` takes that back. The region gets `jl.quote-selection:quoted` once they are quoted or the card is closed.
-
-Sending and queueing from the card: a composer part can insert into its composer but has no way to submit it, so the card presses the composer's own controls once what it added rendered (Send turns enabled). Send for a steer. For a queue, first the composer's Queue key, an Alt+Enter dispatched in the composer's text, when that is the person's Queue key (`useKeyMatch` on `pi.transcript.queue`) and no list at the caret would take it; else Send's menu, opened unseen by a right click on Send, and its Queue item (`[data-composer-send-as="followUp"]`). Outside a session Send has no menu and there is nothing to queue behind: Send is pressed. Should the menu not open, the message stays in the composer, not sent.
+- Diffs marked as the Changes pane's (`data-vcs-file`, `data-vcs-diff`, `data-change`, `data-vcs-line`) are quoted with their path and lines.
+- The event `jl.quote-selection:picked`, bubbling, with `detail: { range }`, offers whole lines picked by a tap; `range: null` takes that back. The region gets `jl.quote-selection:quoted` once they are quoted.
 
 ## Develop
 

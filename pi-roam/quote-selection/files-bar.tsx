@@ -13,13 +13,13 @@ import { FormatQuoteIcon } from "./quote-icon.tsx";
 import { ignoreSecondTap, spotOf } from "./second-tap.ts";
 import mouse from "./selection-quote.module.css";
 
-/** How far over the Changes pane's bottom edge the bar (and the card opened from it) stands, for a mouse. */
-export const BAR_GAP = 14;
+/** How far over the Changes pane's bottom edge the bar stands, for a mouse. */
+const BAR_GAP = 14;
 
 /** How far (px) the bar slides up as it comes (`files-bar.module.css`). */
 const RISE = 8;
 /**
- * How long (ms) the second of a double tap is waited for: after a press on the bar, whose card a person may work soon;
+ * How long (ms) the second of a double tap is waited for: after a press on the bar, as what it opens may be worked soon;
  * and after the bar came, for a tap as `NEAR` (px) the check that brought it.
  */
 const SECOND_MS = 500;
@@ -28,7 +28,8 @@ const NEAR = 24;
 export function FilesBar(props: {
 	readonly pane: Element;
 	readonly count: number;
-	readonly onQuote: () => void;
+	/** Told where its button stands. */
+	readonly onQuote: (box: DOMRect) => void;
 	/** None where the pane can't commit: Pi's own, the folder's files, or one showing commits. */
 	readonly onCommit: (() => void) | undefined;
 	readonly onClear: () => void;
@@ -74,7 +75,7 @@ export function FilesBar(props: {
 		const soon = docked && event.detail > 0 && performance.now() - came.current < SECOND_MS;
 		if (soon && fromCheck(event.clientX, event.clientY) < NEAR) return;
 		const spot = docked ? spotOf(event) : undefined;
-		if (spot !== undefined) ignoreSecondTap({ ...spot, falls: 0 }, SECOND_MS);
+		if (spot !== undefined) ignoreSecondTap(spot, SECOND_MS);
 		action();
 	};
 	const size = docked ? 18 : 16;
@@ -88,7 +89,15 @@ export function FilesBar(props: {
 			style={style}
 		>
 			<span className={styles.barCount}>{t(docked ? "picked" : "filesPicked", count)}</span>
-			<button className={styles.barQuote} onClick={press(onQuote)} title={t("quoteFiles")} type="button">
+			<button
+				className={styles.barQuote}
+				onClick={(event) => {
+					const box = event.currentTarget.getBoundingClientRect();
+					press(() => onQuote(box))(event);
+				}}
+				title={t("quoteFiles")}
+				type="button"
+			>
 				<FormatQuoteIcon size={size} />
 				<span>{t("quote")}</span>
 			</button>

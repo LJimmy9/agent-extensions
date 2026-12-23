@@ -11,11 +11,11 @@ From another app, a locked screen or another tab:
 - The first tap into the field continues where you were writing. If the text changed since, such as by an added file, and with every later tap, the cursor goes where you tap.
 - After a return (4 seconds) and after the page loads (15 seconds), a field that takes the focus by itself loses it again. Your first tap or key ends that at once.
 
-This holds for every field on the page: the message box, search, a terminal, a quote's note, a widget.
+This holds for every field on the page: the message box, search, a terminal, a widget.
 
 ## While the keyboard is up
 
-Send, or Stop in its place, stays on the screen above the keyboard while you write a message. So it does with a long draft, files, a list or a notice, on a small phone and on its side, in a session, a new session, a subagent's chat and a quote's card.
+Send, or Stop in its place, stays on the screen above the keyboard while you write a message. So it does with a long draft, files, a list or a notice, on a small phone and on its side, in a session, a new session and a subagent's chat.
 
 A page of its own (a browser tab or Pi's own home screen icon) sees the keyboard. In Radius, Pi is a frame inside Radius's page and can't see it. There the plugin helps:
 
@@ -28,7 +28,7 @@ A page of its own (a browser tab or Pi's own home screen icon) sees the keyboard
 
 On a page of its own:
 
-- **Pi ends at the keyboard** where the keyboard only lies over the page, as in Safari up to iOS 26.
+- **Pi ends at the keyboard** where the keyboard only lies over the page, as in Safari up to iOS 26. So it does on a phone that tells of a finer pointer than a finger, such as a stylus.
 - **With little room**, on a phone on its side, the message box comes first: a notice over it is cut off at the top, and the list for / and @ stands at the top of the screen, not over Send. Where less than 150 pixels are left, Pi's top bar and tabs go while the keyboard is up.
 
 ## Where it does nothing

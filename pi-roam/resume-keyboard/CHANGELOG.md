@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- The message box stands above a keyboard that lies over the page also where the phone's browser tells of a finer pointer than a finger.
 - After you came back to Pi and added a file, words you typed next could land at the start of the message. They go where you tap.
 - Several files added after coming back keep their order, where you were writing.
 - Send stays above the keyboard. In Radius it could be under it with a long draft or many files, on a small phone, on a phone on its side, after a press on Reply, after turning the phone, or once a finger had dragged the message box. On a page of its own it could be with a long draft in Safari up to iOS 26, and with a list or a notice on a phone on its side.
