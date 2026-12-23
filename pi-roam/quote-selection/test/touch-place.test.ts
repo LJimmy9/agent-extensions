@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Box, pickPlace, TOUCH_PILL, type TouchPlace, touchPlace } from "../touch-place.ts";
+import { type Box, cardTop, pickPlace, TOUCH_PILL, type TouchPlace, touchPlace } from "../touch-place.ts";
 
 const visible: Box = { left: 0, top: 88, right: 390, bottom: 620 };
 const controls: Box[] = [
@@ -95,4 +95,23 @@ test("lines picked by a tap: the pill at their right end, the starts of the line
 	assert.equal(pickPlace({ first: row(440), last: row(470), visible })?.top, 388);
 	assert.equal(pickPlace({ first: row(110), last: row(480), visible })?.top, 452);
 	assert.equal(pickPlace({ first: row(20), last: row(40), visible }), undefined);
+});
+
+test("the card: under the words, in sight above the keyboard once it is up", () => {
+	const height = 140;
+	assert.equal(cardTop({ under: 300, visible, floor: 844, height }), 310);
+	assert.equal(cardTop({ under: 600, visible, floor: 844, height }), 620 - 10 - height);
+	assert.equal(cardTop({ under: undefined, visible, floor: 844, height }), 620 - 10 - height);
+	// The keyboard up: the words are under it, or scrolled off the top.
+	const less = { ...visible, bottom: 368 };
+	assert.equal(cardTop({ under: 600, visible: less, floor: 508, height }), 368 - 10 - height);
+	assert.equal(cardTop({ under: -40, visible: less, floor: 508, height }), 98);
+});
+
+test("the card with less room than it takes: over the message box, its foot above the keyboard", () => {
+	const height = 140;
+	assert.equal(cardTop({ under: 300, visible: { ...visible, bottom: 200 }, floor: 508, height }), 98);
+	// A phone on its side: 143 px are left above the keyboard, the message box in most of them.
+	assert.equal(cardTop({ under: 60, visible: { ...visible, top: 0, bottom: 11 }, floor: 143, height }), 3);
+	assert.equal(cardTop({ under: 60, visible: { ...visible, top: 0, bottom: 11 }, floor: 143, height: 230 }), -87);
 });

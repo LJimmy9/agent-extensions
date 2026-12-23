@@ -120,6 +120,32 @@ export function pickPlace({
 	return { x, top: above >= visible.top ? above : floor, below: false };
 }
 
+/** The space between the card and what it stands under or over. */
+const CARD_AIR = 10;
+
+/**
+ * The top of the card, `height` tall, for a finger: under the words, which end at `under`, or higher so that it ends in
+ * the `visible` part of what they lie in; at that part's foot with no words. Where that part is lower than the card, as
+ * on a phone on its side or over a long draft, the card goes over the message box, and its foot with the field and the
+ * buttons stays above `floor`, the page's lower edge or the keyboard.
+ */
+export function cardTop({
+	under,
+	visible,
+	floor,
+	height,
+}: {
+	readonly under: number | undefined;
+	readonly visible: Box;
+	readonly floor: number;
+	readonly height: number;
+}): number {
+	const highest = visible.top + CARD_AIR;
+	const lowest = visible.bottom - height - CARD_AIR;
+	if (lowest < highest) return Math.min(highest, floor - height);
+	return under === undefined ? lowest : Math.min(Math.max(under + CARD_AIR, highest), lowest);
+}
+
 /** The box a handle at `x` of `line` takes, on either phone: a knob over or under the line, a drop hanging below it. */
 function handle(x: number, line: Box, own: (size: number) => number): Box {
 	return {
