@@ -30,7 +30,7 @@ For visual, risky, or hard-to-undo work, a subagent that did not do the work che
 
 ## While subagents run
 
-Say what you launched, then end the turn. Do not poll or do the work yourself.
+Do not block the main thread. Say what you launched, then end the turn so the user can keep talking to you. Subagents report back on their own, so do not wait or poll.
 
 ## Reporting
 
