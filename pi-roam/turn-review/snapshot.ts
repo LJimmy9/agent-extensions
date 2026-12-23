@@ -1,6 +1,7 @@
 // A folder's state as a git tree, and what changed between two (`takeSnapshot`, `changesSince`). The repository is only
 // read: the index is a copy and the new objects go into a folder of their own, which finds the rest in the repository.
-// What git ignores is left out. No program that a repository names for itself is started, but for its filters (`GIT`).
+// What git ignores is left out. No program that a repository names for itself is started, but for its filters (`GIT`);
+// where one of these fails, git reads the files as they are.
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
@@ -93,6 +94,9 @@ export async function dropSnapshot(
 	await env.remove(folder, { recursive: true, force: true }, context);
 }
 
+/** What Git LFS has git keep of a file: a few lines about it, which are no text of its. */
+const POINTER = /^[ +-]version https:\/\/git-lfs\.github\.com\/spec\/v1$/m;
+
 const STATUSES = { A: "added", D: "deleted", R: "renamed" } as const;
 
 /** The files git names in `names` (`--name-status -z`) with their parts of `patch`, which lists them in that order. */
@@ -108,7 +112,8 @@ export function readChanges(names: string, patch: string): ChangedFile[] {
 		// A file that became a link is two patches: it went, and it came.
 		const text = (parts[part++] ?? "") + (letter === "T" ? (parts[part++] ?? "") : "");
 		const status = STATUSES[letter as keyof typeof STATUSES] ?? "modified";
-		files.push({ path, previous, status, ...counted(text), patch: text, cut: false });
+		const patch = POINTER.test(text) ? `${text.slice(0, text.search(/^@@/m))}Binary files differ\n` : text;
+		files.push({ path, previous, status, ...counted(patch), patch, cut: false });
 	}
 	return keptWithin(files);
 }
@@ -140,15 +145,31 @@ function counted(patch: string): { added: number; removed: number } {
 
 /** The tree of the repository's files now, written with the snapshot's own index and objects. */
 async function treeOf(env: SnapshotEnv, at: Omit<Snapshot, "tree">, context: Context): Promise<string | undefined> {
-	const add = () => run(env, at.root, [...GIT, "add", "--all", "--", "."], own(at), context);
+	const add = (off: readonly string[] = []) =>
+		run(env, at.root, [...GIT, ...off, "add", "--all", "--", "."], own(at), context);
+	// It may read files again, and so runs the filters too.
+	const write = (off: readonly string[] = []) => run(env, at.root, [...GIT, ...off, "write-tree"], own(at), context);
 	const since = Date.now();
 	let added = await add();
 	// Git gives up when a file goes while it reads the folder, as a subagent at work makes happen.
 	for (let tries = 1; added === undefined && tries < TRIES && Date.now() - since < SOON_MS; tries++)
 		added = await add();
-	if (added === undefined) return undefined;
-	const tree = await run(env, at.root, [...GIT, "write-tree"], own(at), context);
+	let tree = added === undefined ? undefined : await write();
+	if (tree === undefined && Date.now() - since < TIMEOUT_MS) {
+		// A filter whose program is missing, as Git LFS on a machine without it: git goes without.
+		const off = await withoutFilters(env, at.root, context);
+		if (off.length > 0 && (await add(off)) !== undefined) tree = await write(off);
+	}
 	return tree === undefined ? undefined : line(tree);
+}
+
+/** What turns off each filter the configuration names for repository `root`; nothing where it names none. */
+async function withoutFilters(env: SnapshotEnv, root: string, context: Context): Promise<string[]> {
+	const names = ["config", "--name-only", "--get-regexp", "^filter\\..*\\.(clean|process|required)$"];
+	const found = (await run(env, root, [...GIT, ...names], {}, context))?.split(/\r?\n/) ?? [];
+	return found
+		.filter((name) => name !== "" && !name.includes("="))
+		.flatMap((name) => ["-c", name.endsWith(".required") ? `${name}=false` : `${name}=`]);
 }
 
 function own({ folder, objects }: Pick<Snapshot, "folder" | "objects">): Record<string, string> {

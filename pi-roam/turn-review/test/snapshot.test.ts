@@ -94,7 +94,10 @@ it("runs no program that the repository names", async (t) => {
 	writeFileSync(join(root, "a.txt"), "another\n");
 	await changesSince(env, before, context);
 	await dropSnapshot(env, before, context);
-	assert.deepEqual(names.filter((name) => existsSync(ran(name))), []);
+	assert.deepEqual(
+		names.filter((name) => existsSync(ran(name))),
+		[],
+	);
 });
 
 it("tries again when a file goes while git reads the folder", async (t) => {

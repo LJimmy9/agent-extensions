@@ -13,6 +13,7 @@ import { useFeet } from "./feet.ts";
 import { messages } from "./messages.ts";
 import { type Turn, TurnReview } from "./own.ts";
 import { turnReviewPlugin } from "./plugin.ts";
+import { Previewing } from "./preview.tsx";
 import { ReviewCard, type Tab } from "./review-card.tsx";
 import styles from "./turn-review.module.css";
 
@@ -64,14 +65,16 @@ function TurnReviews({ where }: ComposerButtonProps) {
 			{reads !== undefined && scope !== null && shown !== undefined && open !== undefined
 				? createPortal(
 						<Commenting.Provider key={shown.entry} value={{ turn: `${of} ${shown.entry}`, add }}>
-							<ReviewCard
-								held={reads}
-								onClose={() => setOpen(undefined)}
-								onTab={(tab) => setOpen({ of, entry: shown.entry, tab })}
-								scope={scope}
-								tab={open.tab}
-								turn={shown}
-							/>
+							<Previewing.Provider value={session}>
+								<ReviewCard
+									held={reads}
+									onClose={() => setOpen(undefined)}
+									onTab={(tab) => setOpen({ of, entry: shown.entry, tab })}
+									scope={scope}
+									tab={open.tab}
+									turn={shown}
+								/>
+							</Previewing.Provider>
 						</Commenting.Provider>,
 						scope,
 					)

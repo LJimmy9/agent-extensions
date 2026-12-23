@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- Pictures open in place in the card's files, as they are now: small ones enlarged with sharp pixels, on a checkered ground. Closed rows have a small one.
+- 3D models open in place where an installed plugin shows their type.
+- Open in File pane, for each file.
+- Files that commands add, change or delete in a folder without a git repository, by subagents too. The folder is compared by size and time of change, up to 20,000 files and folders or two seconds; the card says when a limit was met. What commands change outside the folder worked in is still not seen.
+
+### Fixed
+
+- A repository whose filters can't run, as where Git LFS is not installed, showed no files that commands had changed.
+
 ## [0.2.0]
 
 ### Added

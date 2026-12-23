@@ -1,13 +1,14 @@
 {
 	"name": "jl-turn-review",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"license": "MIT",
 	"type": "module",
 	"engines": {
 		"node": ">=26.15.1"
 	},
 	"scripts": {
-		"test": "node --import @earendil-works/pi-roam/v1/testing/register --test \"test/*.test.ts\""
+		"test": "node --import @earendil-works/pi-roam/v1/testing/register --test \"test/*.test.ts\"",
+		"test:browser": "node --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/browser/*.test.ts\""
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-roam": "^1.10.0"

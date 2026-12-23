@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, it } from "node:test";
@@ -22,6 +22,7 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall, ROOT_CONVERSATION_ID } from "@earendil-works/pi-roam/v1/worker";
+import { ENTRIES_MAX, LISTED_MAX } from "../folder-look.ts";
 import { TurnReview } from "../own.ts";
 import { bash, brief, type Call, edit, script, write } from "./calls.ts";
 
@@ -71,7 +72,7 @@ async function ask(...calls: readonly Call[]) {
 	ended++;
 }
 
-/** The files that a turn of `calls` says it changed, once it compared them; `before`: each earlier turn's count. */
+/** The files that a turn of `calls` says it changed, once it compared them; `missed`: what it says it did not see. */
 async function turnOf(...calls: readonly Call[]) {
 	await ask(...calls);
 	const at = { session: harness.session, conversation: conversationKey(ROOT_CONVERSATION_ID) };
@@ -80,7 +81,7 @@ async function turnOf(...calls: readonly Call[]) {
 		const turns = await until(review.turns!, (turns) => (turns[ended - 1]?.files ?? null) !== null, ctx);
 		const files = await review.files!({ entry: turns.at(-1)!.entry }, ctx);
 		assert.equal(turns.at(-1)!.files, files.length);
-		return Object.assign(files, { before: turns.slice(0, -1).map((turn) => turn.files) });
+		return Object.assign(files, { missed: turns.at(-1)!.missed });
 	}, context);
 }
 
@@ -135,12 +136,72 @@ it("lists a file once in a repository, with those of the shell, the ignored and 
 	]);
 });
 
-it("counts what the shell did to a file after an edit of it, and nothing else of the shell without git", async () => {
-	writeFileSync(join(work, "a.txt"), "one\n");
-	await ask(bash("echo zero >> a.txt"));
-	const files = await turnOf(edit("a.txt", "one", "two"), bash("echo three >> a.txt; echo x > other.txt"));
-	assert.deepEqual(brief(files), [["a.txt", "modified", 2, 1]]);
-	assert.deepEqual(files.before, [null]);
+it("lists what the shell made, changed and deleted without git, a file edited too once and with its lines", async () => {
+	for (const name of ["a.txt", "b.txt", "gone.png"]) writeFileSync(join(work, name), "one\n");
+	mkdirSync(join(work, "node_modules"));
+	const files = await turnOf(
+		edit("a.txt", "one", "two"),
+		bash("echo three >> a.txt; echo more >> b.txt; rm gone.png; mkdir art; printf 'P\\0N' > art/new.png"),
+		bash("echo text > new.txt; echo x > node_modules/x.js; echo '#' > made.md"),
+		edit("made.md", "#", "# Title"),
+	);
+	assert.deepEqual(brief(files).sort(), [
+		["a.txt", "modified", 2, 1],
+		["art/new.png", "added", 0, 0],
+		["b.txt", "modified", 0, 0],
+		["gone.png", "deleted", 0, 0],
+		["made.md", "added", 1, 0],
+		["new.txt", "added", 1, 0],
+	]);
+	const of = (path: string) => files.find((file) => file.path === path)!;
+	assert.deepEqual([of("b.txt").unseen, of("new.txt").unseen], [true, undefined]);
+	const { size, mtimeMs } = statSync(join(work, "art/new.png"));
+	assert.equal(of("art/new.png").place?.path, join(work, "art/new.png"));
+	assert.equal(of("art/new.png").place?.stamp, `${size} ${Math.floor(mtimeMs)}`);
+	assert.equal(of("gone.png").place, undefined);
+	assert.deepEqual(files.missed, undefined);
+	// The next turn has what comes in it only.
+	assert.deepEqual(brief(await turnOf(bash("echo again > new.txt"))), [["new.txt", "modified", 0, 0]]);
+});
+
+it("says which folder it did not look through, and lists what calls named there", async () => {
+	mkdirSync(join(work, "many"));
+	for (let at = 0; at <= ENTRIES_MAX; at++) writeFileSync(join(work, "many", `${at}`), "");
+	const files = await turnOf(bash("echo x > made.txt"), write("named.txt", "x\n"));
+	assert.deepEqual(brief(files), [["named.txt", "added", 1, 0]]);
+	assert.deepEqual(files.missed, [{ why: "entries", folder: work, count: 0 }]);
+});
+
+it("lists the first of very many changed files, and how many there are", async () => {
+	const files = await turnOf(bash(`for n in $(seq ${LISTED_MAX + 5}); do : > $n; done`));
+	assert.equal(files.length, LISTED_MAX);
+	assert.deepEqual(files.missed, [{ why: "many", folder: work, count: LISTED_MAX + 5 }]);
+});
+
+it("lists what the shell did in a repository whose filter is missing, as Git LFS on a machine without it", async () => {
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: work });
+	git("init", "-q");
+	writeFileSync(join(work, ".gitattributes"), "*.png filter=lfs diff=lfs merge=lfs -text\n");
+	writeFileSync(join(work, "old.png"), "\0old");
+	for (const [name, value] of [
+		["process", "no-such-lfs filter-process"],
+		["clean", "no-such-lfs clean -- %f"],
+		["required", "true"],
+	])
+		git("config", `filter.lfs.${name}`, value!);
+	const files = await turnOf(bash("printf '\\0new' > new.png; printf '\\0newer' > old.png; echo x > a.txt"));
+	assert.deepEqual(brief(files), [
+		["a.txt", "added", 1, 0],
+		["new.png", "added", 0, 0],
+		["old.png", "modified", 0, 0],
+	]);
+	assert.equal(files.missed, undefined);
+});
+
+it("looks through a repository that git can't read", async () => {
+	execFileSync("git", ["init", "-q"], { cwd: work });
+	writeFileSync(join(work, ".git/index"), "broken");
+	assert.deepEqual(brief(await turnOf(bash("printf '\\0' > new.png"))), [["new.png", "added", 0, 0]]);
 });
 
 it("leaves out a file that is as before the turn, and a call that failed", async () => {

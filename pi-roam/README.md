@@ -12,7 +12,7 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | [resume-keyboard](resume-keyboard/README.md) | Keeps the message box right above a phone's keyboard, and the keyboard closed when you come back to Pi | a phone |
 | [session-keys](session-keys/README.md) | Cmd+1 to Cmd+5 open the first five sessions of the sidebar | the desktop app or an installed web app |
 | [swipe-up](swipe-up/README.md) | Swipe up from the message box for a sheet of sessions and projects | a phone |
-| [turn-review](turn-review/README.md) | Shows under each answer what its turn changed and which tools it called, to look through and comment on | a git folder for the changed files |
+| [turn-review](turn-review/README.md) | Shows under each answer what its turn changed and which tools it called, to look through and comment on | |
 
 All of them need Pi Roam 1.10 or newer, some a later one as the table says. A plugin's code runs in your Pi with access to all its data, so read it first.
 

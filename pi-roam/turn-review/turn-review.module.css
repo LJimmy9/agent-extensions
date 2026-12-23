@@ -385,6 +385,97 @@ section + section > .fold > .head {
 	block-size: 18px;
 }
 
+/* A picture's small one fills the tile; the tile's color stays around it. */
+.thumb {
+	display: grid;
+	place-items: center;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.icon:has(> .thumb[data-drawn]) {
+	overflow: hidden;
+	box-shadow: 0 0 0 1.5px var(--tone);
+}
+
+.thumb canvas:not([hidden]) {
+	display: block;
+	inline-size: 28px;
+	block-size: 28px;
+}
+
+/* What is said of an opened file, and what opens it elsewhere. */
+.bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 30px 2px 12px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.bar > span {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.open {
+	flex: none;
+	min-block-size: 32px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-link);
+	font: var(--semantic-typography-ui-tertiary);
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.open:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+@media (pointer: coarse) {
+	.open {
+		min-block-size: 44px;
+	}
+}
+
+.stage,
+.viewer {
+	padding: 4px 34px 14px 12px;
+}
+
+.stage {
+	display: grid;
+	place-items: center;
+	color: var(--semantic-color-text-secondary);
+}
+
+.stage p {
+	margin: 0;
+}
+
+/* Squares under it show where it is transparent. */
+.stage img {
+	--square: color-mix(in oklab, var(--semantic-color-text-primary) 13%, var(--semantic-color-background-canvas));
+	border-radius: 2px;
+	background:
+		repeating-conic-gradient(var(--square) 0 25%, var(--semantic-color-background-canvas) 0 50%) 0 0 / 16px 16px;
+	box-shadow: 0 0 0 1px var(--semantic-color-border-secondary);
+}
+
+.stage img[data-sharp] {
+	image-rendering: pixelated;
+}
+
+/* As high as a 3D model is drawn, by the plugin that does. */
+.viewer {
+	--model-viewer-height: clamp(180px, 40dvh, 340px);
+	overflow: hidden;
+}
+
 .parts {
 	padding: 6px 30px 12px 26px;
 }
@@ -507,6 +598,7 @@ section + section > .fold > .head {
 .cancel:focus-visible,
 .add:focus-visible,
 .more:focus-visible,
+.open:focus-visible,
 .tab:focus-visible,
 .close:focus-visible {
 	outline: 2px solid var(--semantic-color-focus-ring);
@@ -568,4 +660,8 @@ section + section > .fold > .head {
 /* What another plugin draws over the message box goes while the card is there. */
 :root:has([data-turn-review-open]) canvas[data-jl-reskin-layer="strip"] {
 	visibility: hidden;
+}
+
+.missed {
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
