@@ -34,7 +34,7 @@ export const COMMITTED = "jl.changes:committed";
 export const REGION = "[data-quote-region]";
 /**
  * Told by such a part as lines are picked in it, on an element of it and bubbling: `detail.range`, `null` for none. They
- * are offered like a selection. And told to it once they were quoted, or the quote was cancelled.
+ * are offered like a selection. And told to it once they were quoted.
  */
 export const PICKED = "jl.quote-selection:picked";
 export const QUOTED = "jl.quote-selection:quoted";

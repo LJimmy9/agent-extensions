@@ -120,6 +120,12 @@ export function followKeyboard(active: () => boolean): () => void {
 		}
 		return height < tallest - KEYBOARD_MIN;
 	};
+	/**
+	 * Whether something lies over so much of the page's foot that it can only be a keyboard on the screen, also where the
+	 * device tells of a finer pointer than a finger and `active` takes it to have a keyboard of its own.
+	 */
+	const overlaid = (): boolean =>
+		!framed && !!viewport && viewport.scale === 1 && root.clientHeight - viewport.height >= KEYBOARD_MIN;
 	const mark = (next: Element | undefined) => {
 		if (box !== next) box?.removeAttribute(PI_SAYS);
 		box = next;
@@ -196,7 +202,7 @@ export function followKeyboard(active: () => boolean): () => void {
 		const field = document.activeElement;
 		inset = root.style.getPropertyValue(INSET);
 		const told = Number.parseFloat(inset) >= KEYBOARD_MIN;
-		if (!active() || !takesTyping(field)) {
+		if (!(active() || overlaid()) || !takesTyping(field)) {
 			opened = false;
 			turnedUp = false;
 			mark(undefined);

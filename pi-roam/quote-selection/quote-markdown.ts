@@ -32,14 +32,6 @@ export function selectionMarkdown(selected: Range): string {
 	return markdown !== "" ? markdown : range.toString().trim();
 }
 
-/** The words of `text` a quote takes: none of a control's, a time's or a hidden one's, and of a file's chip its name. */
-export function isQuoted(text: Text): boolean {
-	const element = text.parentElement;
-	const chip = element?.closest(CHIP);
-	if (chip != null) return chip.querySelector(CHIP_NAME) === null || element?.closest(CHIP_NAME) != null;
-	return element?.closest(PATH) != null || element?.closest(LEFT_OUT) == null;
-}
-
 /**
  * The words a sent chip shows: a file's name alone, once. Its chip holds more: "Upload" before the name of a file sent
  * from here, its path to be read aloud, and what the browser's own copy takes, both unseen.
@@ -49,7 +41,7 @@ function chipWords(chip: Element): string {
 }
 
 /** `range` with a chip it begins or ends in taken whole. */
-export function wholeChips(range: Range): Range {
+function wholeChips(range: Range): Range {
 	const start = elementOf(range.startContainer)?.closest(CHIP);
 	const end = elementOf(range.endContainer)?.closest(CHIP);
 	if (start == null && end == null) return range;

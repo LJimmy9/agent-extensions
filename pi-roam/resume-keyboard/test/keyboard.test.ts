@@ -317,3 +317,29 @@ it("on a page of its own, a phone turned with the keyboard up still has it up", 
 	assert.equal(says(), undefined);
 	assert.equal(box.attributes.size, 0);
 });
+
+it("a keyboard over the page counts where the phone tells of a finer pointer than a finger", async () => {
+	follow({ framed: false, userAgent: "Android" });
+	active = false;
+	const { field } = messageBox();
+	await focus(field);
+	assert.equal(says(), undefined);
+	viewport.height = 508;
+	viewport.dispatchEvent(new Event("resize"));
+	assert.equal(says(), "measured");
+	assert.equal(page.documentElement.properties.get("--jl-keyboard-bottom"), "336px");
+	viewport.height = 844;
+	viewport.dispatchEvent(new Event("resize"));
+	assert.equal(says(), undefined);
+});
+
+it("a window made lower on a computer is no keyboard", async () => {
+	follow({ framed: false, userAgent: "Linux" });
+	active = false;
+	const { field } = messageBox();
+	await focus(field);
+	page.documentElement.clientHeight = 508;
+	viewport.height = 508;
+	viewport.dispatchEvent(new Event("resize"));
+	assert.equal(says(), undefined);
+});

@@ -1,7 +1,6 @@
-// The plugin's texts people read: the Quote pill, the card that takes a message with the quote, its keys' hints, the
-// mark a quote of the Changes pane puts after lines of a file as it was before the change, and the Changes pane's file
-// checks with the bar that quotes the files picked, and the button in its head that
-// expands or collapses all its files.
+// The plugin's texts people read: the Quote pill, the mark a quote of the Changes pane puts after lines of a file as it
+// was before the change, the Changes pane's file checks with the bar that quotes the files picked, and the button in its
+// head that expands or collapses all its files.
 
 import { quoteSelectionPlugin } from "./plugin.ts";
 
@@ -9,18 +8,6 @@ export const messages = quoteSelectionPlugin.messages({
 	en: {
 		quote: "Quote",
 		quoteLines: (count: number) => (count === 1 ? "Quote 1 line" : `Quote ${count} lines`),
-		added: "Added to message",
-		cancel: "Cancel",
-		quoteCard: "Quote in chat",
-		placeholder: "Reply to this",
-		hintAdd: "add",
-		hintSend: "send",
-		hintSendTitle: "Send now: a working agent takes it at its next step",
-		hintQueue: "queue",
-		hintQueueTitle: "Queue: sent when the agent's run ends",
-		hintCancel: "cancel",
-		addToChat: "Add to message",
-		addToChatTitle: (mod: string, alt: string) => `${mod}-click to send, ${alt}-click to queue`,
 		beforeChange: "(before the change)",
 		pickFile: (path: string) => `Select ${path}`,
 		filesBar: "Selected files",
@@ -37,18 +24,6 @@ export const messages = quoteSelectionPlugin.messages({
 	de: {
 		quote: "Zitieren",
 		quoteLines: (count: number) => (count === 1 ? "1 Zeile zitieren" : `${count} Zeilen zitieren`),
-		added: "Zur Nachricht hinzugefügt",
-		cancel: "Abbrechen",
-		quoteCard: "Im Chat zitieren",
-		placeholder: "Darauf antworten",
-		hintAdd: "hinzufügen",
-		hintSend: "senden",
-		hintSendTitle: "Jetzt senden: ein arbeitender Agent nimmt es bei seinem nächsten Schritt",
-		hintQueue: "einreihen",
-		hintQueueTitle: "Einreihen: gesendet, sobald der Lauf des Agenten endet",
-		hintCancel: "abbrechen",
-		addToChat: "Zur Nachricht hinzufügen",
-		addToChatTitle: (mod: string, alt: string) => `${mod}-Klick sendet, ${alt}-Klick reiht ein`,
 		beforeChange: "(vor der Änderung)",
 		pickFile: (path: string) => `${path} auswählen`,
 		filesBar: "Ausgewählte Dateien",

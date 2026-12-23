@@ -3,36 +3,31 @@
 ### Added
 
 - Other plugins' parts can be quoted from, and offer whole lines picked by a tap.
-- On a phone, Quote in the Changes tab: the quote goes into the draft of the chat behind it, Changes stays in front, and a note says so.
+- On a phone, Quote in the Changes tab: the quote goes into the message box of the chat behind it, which comes to the front.
 - In the changes plugin's All files: checks with their own picks, Quote, and text of a file quoted with its path and lines. Collapse all closes every folder and file there; there is no Expand all, which would read the whole folder.
-- On a phone, the bar for picked files, with Quote and Commit, at the foot of the Changes tab. The quote and its note go into the draft of the chat behind.
+- On a phone, the bar for picked files, with Quote and Commit, at the foot of the Changes tab.
 
 ### Changed
 
-- One small reply card everywhere, by mouse or touch, in the chat and Changes. It opens right under what is quoted, by mouse in a diff between its lines. By touch it no longer takes the message box's place.
-- Add to chat is now Add to message. It leaves the message box without the focus, so several quotes can be collected.
+- Quote puts the words into the message box itself, with the caret under them, by mouse or touch, in the chat and Changes: write there, with its mentions, files, Send and Queue. On a phone it opens the keyboard, with the message box above it.
 - In a narrow Changes pane folders stand in less, only a file's own row stays over its diff, and an open file's name comes before its counts. Rows are 40 px high for a finger.
 - For a finger a file's check takes a press over its row's whole height: beside the small box one did nothing, or opened the diff.
 - For text selected with a finger the Quote button is thumb-sized and stands below the selection, clear of the phone's own menu and handles, which covered it above. It follows the handles, and no longer waits for the finger's lifting, which a phone may not tell. It hides under the sidebar, sheets and menus.
-- A tap on it opens the card with the text it was shown for, also where the phone drops the selection first.
-- Worked by touch, the quote goes to the end of the draft, not to where its caret was: the draft is out of sight.
+- A tap on it quotes the text it was shown for, also where the phone drops the selection first.
+
+### Removed
+
+- The card with a reply field of its own, and its keys to add, send and queue. Send and queue from the message box.
 
 ### Fixed
 
-- On a phone the card for lines of a diff no longer stays under the keyboard, nor reaches past the screen's side: it lies over the page, as in the chat, and moves up as the keyboard comes.
-- With a phone on its side, or a long draft, the card's field and buttons stay above the keyboard.
-- For text selected with a finger the card stays above the keyboard also where the phone's browser tells of a finer pointer than a finger.
+- The bar for files picked with a finger shows also where the phone's browser tells of a finer pointer than a finger.
 - The buttons of the bar over picked files are thumb-sized in Pi's own Changes pane too.
-- Worked by touch, what is written in the card is kept like a draft: it is there again after another session or tab, a turned phone, a reload or a plugin's update, and with the quote in the draft should the card fail.
-- Files quoted while a card with words waits: that quote and its words go to the draft first, not lost.
 - A tap that picks a file no longer presses what the pick brings under the finger, nor does a double tap. The row picked stays in sight above the bar, on a phone's side too.
 - A drag over checks, held at the list's foot over the bar, picks what scrolls by.
 - The Quote button is back sooner after a selection was changed once.
-- The card comes without a fade: an iPhone leaves a field that is still transparent under the keyboard.
-- After the sidebar was opened over a written card, the keyboard no longer comes back over it.
 - A selection from one table cell to another quotes as a table's rows, its cells in their columns, not run together.
-- The card's preview puts a space between list items, cells and paragraphs.
-- A file's chip quotes as the name it shows, once, without "Upload" before it or its unseen words. The card's preview leaves out times and buttons too.
+- A file's chip quotes as the name it shows, once, without "Upload" before it or its unseen words.
 
 ## [0.6.0]
 
