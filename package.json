@@ -8,7 +8,6 @@
 		"pi-roam/clear",
 		"pi-roam/neovim",
 		"pi-roam/resume-keyboard",
-		"pi-roam/screenshot",
 		"pi-roam/session-keys",
 		"pi-roam/swipe-up",
 		"pi-roam/turn-review"
@@ -19,7 +18,6 @@
 			"pi-roam/clear",
 			"pi-roam/neovim",
 			"pi-roam/resume-keyboard",
-			"pi-roam/screenshot",
 			"pi-roam/session-keys",
 			"pi-roam/swipe-up",
 			"pi-roam/turn-review"

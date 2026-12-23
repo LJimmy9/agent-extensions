@@ -8,7 +8,6 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | [clear](clear/README.md) | `/clear` in the message box: the agent starts fresh, the session stays | |
 | [neovim](neovim/README.md) | A real Neovim in a pane beside the chat | Neovim 0.13 or newer, macOS or Linux |
 | [resume-keyboard](resume-keyboard/README.md) | Keeps the message box right above a phone's keyboard, and the keyboard closed when you come back to Pi | a phone |
-| [screenshot](screenshot/README.md) | A camera button that puts a picture of the page into your message | |
 | [session-keys](session-keys/README.md) | Cmd+1 to Cmd+5 open the first five sessions of the sidebar | the desktop app or an installed web app |
 | [swipe-up](swipe-up/README.md) | Swipe up from the message box for a sheet of sessions and projects | a phone |
 | [turn-review](turn-review/README.md) | Shows under each answer what its turn changed and which tools it called, to look through and comment on | a git folder for the changed files |
