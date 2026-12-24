@@ -11,9 +11,14 @@
 ### Changed
 
 - `gl` leaves a cursor on this word and goes to its next match, so pressing it again adds the next one. `Q` adds or removes a single cursor, which `gl` did before.
+- `gl` and `gL` tell capitals apart: on `foo` they leave out `Foo` and `FOO`, and so do `n` and `N` after them. Searches with `/` still follow `ignorecase` and `smartcase`.
+- `gL` on a selection puts a cursor on every place in the file with the selected text, taken literally, and keeps each selected: `gLc` changes them all. Before, it took the word under the cursor, only inside the selection; Neovim's own `zq*` on a selection still does that.
 - The first `]q` after a run opens the run's first place. In other lists `]q` does what it did.
 - The phone's row of keys is made of Pi's own buttons, as the terminal's is: its colours, its press, and full height. "Start again" and the like are as high on a phone as Pi's.
 - The mark before a wrapped line is `›`, which Pi's code font has.
+- `m` also goes between quotes: `"`, `'`, `` ` ``, “ ” and ‘ ’, in the cursor's line. Brackets, words such as `if` and `end`, and counts work as before.
+- `m` and `M` also work after `d`, `c` and `y`: `dm` on a quote deletes the string with its quotes. Where `m` finds no partner, nothing is deleted.
+- `M` tells capitals apart: on `foo` it leaves out `Foo` and `FOO`, and so do `n` and `N` after it. `*` and searches with `/` still follow `ignorecase` and `smartcase`.
 - The picture fades with Pi's own timing and strength while the connection is lost.
 
 ### Security

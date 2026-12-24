@@ -34,6 +34,8 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | `-` | The folder of this file, as text: change a name to rename, write one to make a file, delete a line to throw a file away, then `:w` |
 | `<leader>ff` `fg` `fb` `fr` `fc` `fo` | Find files, text in files, open files, recent files, files changed in git, this file's outline |
 | `<leader>ss`, Cmd+S | Save |
+| `m` | To the other end of a pair, and back: brackets, `if` and `end` and the like as `%`, and quotes `"` `'` `` ` `` “ ” ‘ ’. From elsewhere, to the partner of the first end at the cursor or after it: before a string to its last quote, inside one to its first. `dm`, `cm`, `ym` take both ends. Quotes pair within one line only |
+| `M` | The next match of this word, or of the selection, as `*`, but capitals count: on `foo` it leaves out `Foo`. `M` again or `n` goes on, `N` goes back, `3M` takes the third |
 | `<leader>cq` | Quote the line or the selection to the message box, with a comment if you like. If the chat's tab is hidden behind Neovim's, the text goes in once you show the chat |
 | `<leader>cm` | Write a message into the message box |
 | `<leader>cc` | Back to the message box |
@@ -41,7 +43,7 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | `<leader>rc` `rr` `rs` `ro` | Run a command, run it again, stop it, show or hide its output |
 | `]q`, `[q` | The next and the previous place it named |
 | `gl` | Leave a cursor on this word and go to its next match; again for one more, `3gl` for three. On a selection: a cursor on every line |
-| `gL` | A cursor on every match of this word or of the selection |
+| `gL` | A cursor on every match of this word. On a selection: on every place in the file with the same text, also inside words, and each stays selected, so `gLc` changes the selected text everywhere (`d` deletes, `A` adds behind it). `V` takes whole lines only. `gl` and `gL` tell capitals apart: on `foo` they leave out `Foo` |
 | `Q` | Add or remove a single cursor here |
 | Esc | Back to one cursor; from insert or visual mode, press it twice. `gQ` brings the others back |
 | `ZR` | Restart Neovim |
