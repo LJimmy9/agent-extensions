@@ -1,7 +1,7 @@
 /* A diff's lines: the code typeface, a long line wrapped in its column, added and removed lines on their fills. */
 .diff {
 	tab-size: 2;
-	padding-block: 4px;
+	padding-block: var(--semantic-dimension-space-padding-x-small);
 	font: var(--semantic-typography-code-secondary);
 	color: var(--semantic-color-text-primary);
 	-webkit-user-select: text;
@@ -53,9 +53,9 @@
 	color: var(--semantic-color-text-negative);
 }
 
-/* Clear of the scroll bar. */
+/* Clear of the scroll bar (`--rail`, the card's). */
 .code {
-	padding-inline-end: 28px;
+	padding-inline-end: var(--rail);
 }
 
 .word {
@@ -74,8 +74,9 @@
 
 .hunk {
 	display: flex;
-	gap: 8px;
-	padding: 2px 28px 2px 12px;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--rail);
 	color: var(--semantic-color-text-secondary);
 	background: var(--semantic-color-background-surface);
 	overflow-wrap: anywhere;

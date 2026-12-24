@@ -3,6 +3,7 @@
 // draws those). Both show the file as it is now, read as the reader reaches it (`Files`), and say so where it changed
 // since. And a picture's small one in its closed row (`Thumb`).
 
+import { Button } from "@earendil-works/elanor-react";
 import type { Context, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
@@ -76,13 +77,14 @@ export function OpenFile({
 		<div className={styles.bar}>
 			<span>{children}</span>
 			{open === undefined ? null : (
-				<button
-					className={styles.open}
+				<Button
+					className={styles.quiet}
+					density="compact"
+					hierarchy="tertiary"
 					onClick={() => open.side.open(FilePane, { machine: open.place.machine, path: open.place.path })}
-					type="button"
 				>
 					{t("openFile")}
-				</button>
+				</Button>
 			)}
 		</div>
 	);
@@ -266,9 +268,12 @@ async function bytesOf(file: Pick<ViewedFile, "url">, ctx: Context): Promise<Blo
 	return answer.blob();
 }
 
-/** The largest file a small picture is made of (bytes), its side (px), and how long its row is in sight before. */
+/**
+ * The largest file a small picture is made of (bytes), its side (px, as large as the icon's tile), and how long its row
+ * is in sight before.
+ */
 const THUMB_MAX = 2_000_000;
-const THUMB = 28;
+const THUMB = 32;
 const IN_SIGHT_MS = 150;
 
 /** A picture's small one, once its row is in sight, else `children`: its bytes are let go once it is drawn. */

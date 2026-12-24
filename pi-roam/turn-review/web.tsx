@@ -1,7 +1,7 @@
 // The page facet: a part of every composer (`controls`, drawing nothing beside Send) that puts each turn's counts into
 // the row under its answer, in the transcript its composer stands with, and opens the review card over that composer.
 
-import { Composer } from "@earendil-works/elanor-react";
+import { Button, Composer } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { DescriptionIcon, TerminalIcon, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -92,31 +92,33 @@ function Counts(props: { readonly turn: Turn; readonly open: Tab | undefined; re
 	return (
 		<>
 			{files === 0 ? null : (
-				<button
+				<Button
 					aria-expanded={open === "files"}
 					aria-label={t("reviewFiles", files, added, removed)}
 					className={styles.count}
+					density="compact"
+					hierarchy="tertiary"
+					iconStart={<DescriptionIcon />}
 					onClick={() => onOpen("files")}
-					type="button"
 				>
-					<DescriptionIcon />
 					{added + removed === 0 ? <span>{files}</span> : <Lines added={added} removed={removed} />}
-				</button>
+				</Button>
 			)}
 			{calls === 0 ? null : (
-				<button
+				<Button
 					aria-expanded={open === "calls"}
 					aria-label={[t("reviewCalls", calls), failed === 0 ? "" : t("failedCount", failed)]
 						.filter(Boolean)
 						.join(", ")}
 					className={styles.count}
+					density="compact"
+					hierarchy="tertiary"
+					iconStart={<TerminalIcon />}
 					onClick={() => onOpen("calls")}
-					type="button"
 				>
-					<TerminalIcon />
 					<span>{calls}</span>
 					{failed === 0 ? null : <span className={styles.removed}>{t("failedCount", failed)}</span>}
-				</button>
+				</Button>
 			)}
 		</>
 	);
