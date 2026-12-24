@@ -15,6 +15,7 @@ import { callsUnderWay, endedWithin, imagesOf, scriptOf, scripts } from "./scrip
 import { handBackMs, MAX_WAIT_MS, QUICK_MS, scriptHandBackMs } from "./settings.ts";
 import {
 	duration,
+	type Early,
 	endText,
 	handBackText,
 	leftText,
@@ -40,8 +41,8 @@ type Args = {
 type ObjectSchema = { readonly properties: Readonly<Record<string, object>>; readonly required?: readonly string[] };
 
 const DESCRIPTION = `
-You wait for a command until it ends. When a message for you comes in meanwhile, or after 10 minutes, it is handed back: you get its output so far and a job id, it runs on, and its result comes to you as a message. Set \`wait\` to be handed back sooner (more than 600 counts as 600), or \`background: true\` to get the job id at once: for a server, or to do something else meanwhile. \`timeout\` still kills the command.
-To control a job, call bash with \`action\` and \`job\` instead of \`command\`: \`wait\` (until it ends, a message or another job's result comes in, or 10 minutes passed), \`read\` (its output so far), \`stop\` (ends it and every process it started), \`checkin\` (the next check-in after \`wait\` seconds); \`list\` needs no \`job\`.
+You wait for a command until it ends. When a message for you comes in meanwhile, or after 5 minutes, it is handed back: you get its output so far and a job id, it runs on, and its result comes to you as a message. Set \`wait\` to be handed back sooner (more than 300 counts as 300), or \`background: true\` to get the job id at once: for a server, or to do something else meanwhile. \`timeout\` still kills the command. More than 5 minutes, above all for tests, is often a sign that something is wrong: find out what takes the time, run only what you need, in parallel, or fix the slow part, and don't start it again unchanged. Some builds rightly take that long.
+To control a job, call bash with \`action\` and \`job\` instead of \`command\`: \`wait\` (until it ends, a message or another job's result comes in, or 5 minutes passed), \`read\` (its output so far), \`stop\` (ends it and every process it started), \`checkin\` (the next check-in after \`wait\` seconds); \`list\` needs no \`job\`.
 A job still running has not passed or finished: don't merge, report success or otherwise build on it before its result has come, and don't edit files it is testing or building. With nothing else to do, wait for the job instead of ending your turn, unless it never ends, as a server. Don't poll with \`read\` or short waits.`;
 
 const PROPERTIES = {
@@ -49,7 +50,7 @@ const PROPERTIES = {
 		type: "number",
 		minimum: 0,
 		description:
-			"Seconds. With command: how long to wait before it is handed back. With action wait: how long to wait. Default and at most 600 for both; a message ends either early. With action checkin: when to check in next (default 900, may be longer)",
+			"Seconds. With command: how long to wait before it is handed back. With action wait: how long to wait. Default and at most 300 for both; a message ends either early. With action checkin: when to check in next (default 900, may be longer)",
 	},
 	background: { type: "boolean", description: "With command: hand it back at once" },
 	job: { type: "string", description: "The job id for action. Not with command" },
@@ -188,7 +189,9 @@ async function start(
 	}
 	if (!background) await api.commit((tx) => keepRow(tx, job.conversation, job.id, job.row(api.now())), context);
 	const { text: output, truncated } = job.tail.read();
-	const text = handBackText(job.id, api.now() - job.startedAt, finished === "message");
+	const atLimit = !background && !script && limit >= handBackMs();
+	const early = finished === "message" ? finished : atLimit ? tellLong(job) : undefined;
+	const text = handBackText(job.id, api.now() - job.startedAt, early);
 	// A script would take a result for the finished command's: it gets an error, unless it asked for a job.
 	if (script && !background) throw new Error(`${text}\nOutput so far:\n${output.slice(-4096)}`);
 	return {
@@ -200,17 +203,28 @@ async function start(
 /** How long a `wait` action of `seconds` takes: more than the longest counts as that. */
 const jobWaitMs = (seconds?: number) => (seconds === undefined ? handBackMs() : Math.min(seconds * 1000, MAX_WAIT_MS));
 
+/** `limit` the first time for `job`, then nothing: that it takes long is said once. */
+function tellLong(job: Job): Early | undefined {
+	if (job.toldLong) return undefined;
+	job.toldLong = true;
+	return "limit";
+}
+
 /**
- * Runs a `wait` action's `wait`; answers whether the job ended, or that a message ended the wait. In a script none does:
- * the script itself is handed back then, and what it waits for is its own.
+ * Runs a `wait` action's `wait` of at most `ms`; answers whether the job ended, or what ended the wait: a message, or the
+ * longest wait. In a script no message does, the script itself is handed back then; and it is told of no limit, for its
+ * agent would not read that.
  */
 async function waitAction(
 	api: ToolExecutionApi,
-	wait: (context: Context) => Promise<boolean>,
+	ms: number,
+	wait: (ms: number, context: Context) => Promise<boolean>,
 	context: Context,
-): Promise<boolean | "message"> {
+): Promise<boolean | Early> {
 	const caller = (await api.getTask(api.taskId, context))?.input as { readonly kind?: string } | undefined;
-	return caller?.kind === "nested" ? wait(context) : unlessMessage(api, 0, wait, context);
+	if (caller?.kind === "nested") return wait(ms, context);
+	const ended = await unlessMessage(api, 0, (ctx) => wait(ms, ctx), context);
+	return ended === false && ms >= handBackMs() ? "limit" : ended;
 }
 
 /** A job's action. An agent controls its own conversation's jobs only. */
@@ -236,18 +250,19 @@ async function control(args: Args, api: ToolExecutionApi, context: Context): Pro
 	/** The answer about an ended job. */
 	const over = (at: JobRow, bytes?: number) => answer(endText(id, at, bytes), { job: id, running: false, ...of(at) });
 	/** The answer about `job`, still running. */
-	const status = (job: Job, all: boolean, message: boolean) =>
-		answer(statusText(job, now(), all, message), { job: id, running: true, ...of(job.row(now())) });
+	const status = (job: Job, all: boolean, early?: Early) =>
+		answer(statusText(job, now(), all, early), { job: id, running: true, ...of(job.row(now())) });
 	switch (args.action) {
 		case "read":
 			if (job === undefined || job.outcome !== undefined)
 				return over(job?.row(now()) ?? row!, Number.POSITIVE_INFINITY);
-			return status(job, true, false);
+			return status(job, true);
 		case "wait": {
 			if (job === undefined) return over(row!);
-			const ended = await waitAction(api, (ctx) => job.wait(jobWaitMs(args.wait), ctx), context);
+			const ended = await waitAction(api, jobWaitMs(args.wait), (ms, ctx) => job.wait(ms, ctx), context);
 			// Not asked again whether it ended: an end since then is told by its message.
-			return ended === true ? over(job.row(now())) : status(job, false, ended === "message");
+			if (ended === true) return over(job.row(now()));
+			return status(job, false, ended === "limit" ? tellLong(job) : ended || undefined);
 		}
 		case "checkin": {
 			if (job?.checkInAt === undefined || job.outcome !== undefined) throw new Error(`Job ${id} is not running.`);
@@ -285,12 +300,12 @@ async function controlScript(
 	const running = scripts.get(id);
 	const fields = (row: JobRow) => ({ job: id, running: row.endedAt === undefined, ...of(row) });
 	/** Its result when it ended, else how it goes. */
-	const status = async (seen?: JobRow, message = false): Promise<ToolExecutionResult> => {
+	const status = async (seen?: JobRow, early?: Early): Promise<ToolExecutionResult> => {
 		const row = seen ?? (await api.snapshot(JobsDoc, api.conversationId, context))?.jobs[id] ?? kept;
 		if (row.endedAt === undefined) {
 			const calls = await callsUnderWay(api, await scriptOf(api, task, context), context);
 			return answer(
-				`${scriptStatusText(id, row, api.now(), calls)}\n${unfinishedText("script", message)}`,
+				`${scriptStatusText(id, row, api.now(), calls)}\n${unfinishedText("script", early)}`,
 				fields(row),
 			);
 		}
@@ -313,15 +328,19 @@ async function controlScript(
 				waits = false;
 			};
 			try {
-				const ended = await waitAction(api, (ctx) => endedWithin(api, task, jobWaitMs(wait), ctx), context);
+				const ended = await waitAction(api, jobWaitMs(wait), (ms, ctx) => endedWithin(api, task, ms, ctx), context);
 				// Read and left in one commit: its end comes before, and is told here, or after, and sends its message.
 				const row = await api.commit(async (tx) => {
 					const at = (await tx.doc(JobsDoc, api.conversationId)).jobs[id];
 					const copy = at === undefined ? kept : (JSON.parse(JSON.stringify(at)) as JobRow);
+					if (ended === "limit" && at !== undefined) at.toldLong = true;
 					leave();
 					return copy;
 				}, context);
-				return await status(row, ended === "message");
+				return await status(
+					row,
+					ended === true || ended === false || (ended === "limit" && row.toldLong) ? undefined : ended,
+				);
 			} finally {
 				leave();
 			}

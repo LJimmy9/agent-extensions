@@ -34,6 +34,10 @@ const HANGS = fileURLToPath(new URL("./hangs.mjs", import.meta.url));
 const CHROME = process.env.CHROME_BIN ?? "";
 const CHROME_LIBS = process.env.CHROME_LIBS ?? "";
 
+/** What an answer says once per job when the longest wait passed. */
+const LONG =
+	/goes on in the background\. But 5 min is long[\s\S]*look at the output so far and find out what takes the time[\s\S]*only what you need, in parallel, or fixing the slow part[\s\S]*don't start the (command|script) again unchanged/;
+
 /** What a running job's texts tell the agent. */
 const RULES =
 	/not passed or failed yet\. Don't merge, report success or build on it before its result has come, don't edit files it is testing or building[\s\S]*wait for it with action wait instead of ending your turn[\s\S]*Don't poll/;
@@ -265,9 +269,9 @@ describe("messages", () => {
 	});
 });
 
-describe("the limit of 10 minutes", () => {
+describe("the limit of 5 minutes", () => {
 	it("caps commands, waits and the variable", () => {
-		assert.equal(MAX_WAIT_MS, 600_000);
+		assert.equal(MAX_WAIT_MS, 300_000);
 		assert.equal(handBackMs(), MAX_WAIT_MS);
 		times("3600");
 		assert.equal(handBackMs(), MAX_WAIT_MS);
@@ -305,6 +309,11 @@ describe("the limit of 10 minutes", () => {
 			assert.match(seen[at]!.text, RULES);
 			assert.doesNotMatch(seen[at]!.text, /a message for you came in/);
 		}
+		// Said once per job: not at the second wait for the command, nor when a message or a wait of its own ended it.
+		assert.deepEqual(
+			seen.map(({ text }) => LONG.test(text)),
+			[true, false, true, false, false, false, false, false],
+		);
 		// The timeout's result came in during this one.
 		assert.match(seen[3]!.text, /a message for you came in/);
 		assert.ok(seen[4]!.ms < 1_800 && seen[7]!.ms < 1_800, `${seen[4]!.ms}, ${seen[7]!.ms} ms`);
@@ -312,6 +321,40 @@ describe("the limit of 10 minutes", () => {
 		const [text, ...more] = await messages();
 		assert.match(text!, /failed after 7 s/);
 		assert.deepEqual(more, []);
+	});
+
+	it("is told at the first wait it ends, also of a job in the background, and ends nothing", async () => {
+		times("1.5");
+		w = await world();
+		const seen: string[] = [];
+		const then = (make: (text: string) => ReturnType<typeof bash>) => (text: string) => {
+			seen.push(text);
+			return make(text);
+		};
+		const wait = (args: Record<string, unknown> = {}) =>
+			then(() => bash({ job: jobIn(seen[0]!), action: "wait", ...args }));
+		scripts(w.h, [
+			bash({ command: "sleep 7; echo END", background: true }),
+			wait({ wait: 0.3 }),
+			// A script's own wait: its agent would not read it.
+			then(() =>
+				call("codemode", {
+					code: `return (await tools.bash({ job: "${jobIn(seen[0]!)}", action: "wait", wait: 0.8 })).output;`,
+				}),
+			),
+			wait(),
+			wait(),
+			wait({ wait: 0.3 }),
+			then(() => say("Done.")),
+		]);
+		await w.h.ask("Go.", context);
+		assert.deepEqual(
+			seen.map((text) => LONG.test(text)),
+			[false, false, false, true, false, false],
+		);
+		await eventually("the result", async () => ((await messages()).length > 0 ? true : undefined));
+		assert.match((await messages())[0]!, /finished with exit code 0[\s\S]*END/);
+		await idle();
 	});
 
 	it("is what the tools' descriptions say, with what to do meanwhile", async () => {
@@ -325,14 +368,16 @@ describe("the limit of 10 minutes", () => {
 		const { bash: ours, codemode } = tools;
 		assert.match(
 			ours!.description,
-			/When a message for you comes in meanwhile, or after 10 minutes, it is handed back/,
+			/When a message for you comes in meanwhile, or after 5 minutes, it is handed back/,
 		);
 		assert.match(
 			ours!.description,
 			/has not passed or finished: don't merge, report success[\s\S]*don't edit files it is testing or building[\s\S]*wait for the job instead of ending your turn[\s\S]*Don't poll/,
 		);
-		assert.match(codemode!.description, /or after 10 minutes, it is handed back[\s\S]*Don't build on a script still/);
-		assert.doesNotMatch(JSON.stringify(tools), /\b10 seconds\b/);
+		assert.match(codemode!.description, /or after 5 minutes, it is handed back[\s\S]*Don't build on a script still/);
+		assert.match(ours!.description, /sign that something is wrong[\s\S]*don't start it again unchanged/);
+		assert.match(JSON.stringify(ours), /at most 300 for both/);
+		assert.doesNotMatch(JSON.stringify(tools), /\b10 (seconds|minutes)\b|\b600\b/);
 	});
 });
 

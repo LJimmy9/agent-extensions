@@ -1,6 +1,7 @@
 // What the agent reads about its jobs.
 
 import type { Job, JobRow } from "./job.ts";
+import { MAX_WAIT_MS } from "./settings.ts";
 import { lastPart } from "./tail.ts";
 
 /** How much of a job's output a message carries, and a wait or a check-in; `read` gives all that is kept. */
@@ -17,13 +18,24 @@ const unfinished = (what: "command" | "script"): string =>
 /** How every check-in begins; `interrupt.ts` tells it from a result by this. */
 export const CHECK_IN = "Check-in.";
 
-/** Why a command, script or wait returned early. */
+/** Why a wait ended before the command or script did, where the agent is told: a message, or the longest wait. */
+export type Early = "message" | "limit";
+
 const MESSAGE =
 	"You got it back early because a message for you came in, which follows. Answer or follow that first; the job goes on meanwhile. (If none follows, it was withdrawn.)";
 
-/** What ends an answer about an unfinished job; `message`: one ended the wait for it. */
-export const unfinishedText = (what: "command" | "script", message: boolean): string =>
-	`${message ? `${MESSAGE}\n` : ""}${unfinished(what)}`;
+/** Said once per job: the longest wait passed. It ends nothing, some work rightly takes that long. */
+const limitText = (what: "command" | "script"): string =>
+	[
+		`It goes on in the background. But ${duration(MAX_WAIT_MS)} is long, above all for tests, and often a sign that something is wrong: look at the output so far and find out what takes the time.`,
+		`Prefer running only what you need, in parallel, or fixing the slow part; stop this job first then, and don't start the ${what} again unchanged. If it rightly takes long, as some builds do, let it run.`,
+	].join("\n");
+
+/** What ends an answer about an unfinished job; `early`: what ended the wait for it. */
+export function unfinishedText(what: "command" | "script", early?: Early): string {
+	const why = early === "message" ? `${MESSAGE}\n` : early === "limit" ? `${limitText(what)}\n` : "";
+	return `${why}${unfinished(what)}`;
+}
 
 /** `ms` for reading: `8 s`, `3 min 5 s`, `2 h 10 min`. */
 export function duration(ms: number): string {
@@ -62,9 +74,9 @@ export function leftText(id: string, left: readonly string[]): string {
 }
 
 /** What follows the output of a command that is handed back. */
-export function handBackText(id: string, ranMs: number, message: boolean): string {
+export function handBackText(id: string, ranMs: number, early?: Early): string {
 	return [
-		`[Job ${id} is still running after ${duration(ranMs)}. ${unfinishedText("command", message)}`,
+		`[Job ${id} is still running after ${duration(ranMs)}. ${unfinishedText("command", early)}`,
 		`bash({ job: "${id}", action }) with action wait, read, stop or checkin controls it.]`,
 	].join("\n");
 }
@@ -104,14 +116,9 @@ function callLines(calls: readonly CallUnderWay[]): string {
 }
 
 /** What a script that is handed back answers. */
-export function scriptHandBackText(
-	id: string,
-	ranMs: number,
-	calls: readonly CallUnderWay[],
-	message: boolean,
-): string {
+export function scriptHandBackText(id: string, ranMs: number, calls: readonly CallUnderWay[], early?: Early): string {
 	return [
-		`[Job ${id}, this script, is still running after ${duration(ranMs)}. ${unfinishedText("script", message)}`,
+		`[Job ${id}, this script, is still running after ${duration(ranMs)}. ${unfinishedText("script", early)}`,
 		`bash({ job: "${id}", action }) with action wait, read, stop or checkin controls it.]`,
 		callLines(calls),
 	].join("\n");
@@ -179,10 +186,10 @@ export function checkInText(job: Job, now: number, processes: readonly string[])
 	].join("\n");
 }
 
-/** What `read` (all that is kept) and a `wait` that ran out, or that a message ended, answer about a running job. */
-export function statusText(job: Job, now: number, all: boolean, message: boolean): string {
+/** What `read` (all that is kept) and a `wait` that ended before the job (`early`: why) answer about a running job. */
+export function statusText(job: Job, now: number, all: boolean, early?: Early): string {
 	const text = runningText(job, now, undefined, all ? Number.POSITIVE_INFINITY : TAIL_BYTES);
-	return `${text}\n${unfinishedText("command", message)}`;
+	return `${text}\n${unfinishedText("command", early)}`;
 }
 
 /** A job's line in the list. */

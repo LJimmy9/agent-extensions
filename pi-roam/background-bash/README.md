@@ -4,12 +4,13 @@ An agent waits for a long `bash` command or Code Mode script with its turn open,
 
 ## For the agent
 
-- `bash({ command })` answers when the command ends. When a message for the agent comes in meanwhile, the command is handed back at once: the output so far, a job id, why, and what to mind while it runs. Pi then places the message, and the agent reads it in its next request. Without a message that happens after 10 minutes: `wait` (seconds) only shortens them. `background: true` hands it back at once, `timeout` still kills the command and may be longer.
-- `bash({ job, action })` controls a job of the agent's own conversation: `read`, `wait` (until the job ends, a message comes in, or 10 minutes passed; `wait` shortens it), `stop`, `checkin` (the next check-in after `wait` seconds, any number). `bash({ action: "list" })` lists them. `command` and `action` exclude each other.
+- `bash({ command })` answers when the command ends. When a message for the agent comes in meanwhile, the command is handed back at once: the output so far, a job id, why, and what to mind while it runs. Pi then places the message, and the agent reads it in its next request. Without a message that happens after 5 minutes: `wait` (seconds) only shortens them. `background: true` hands it back at once, `timeout` still kills the command and may be longer.
+- `bash({ job, action })` controls a job of the agent's own conversation: `read`, `wait` (until the job ends, a message comes in, or 5 minutes passed; `wait` shortens it), `stop`, `checkin` (the next check-in after `wait` seconds, any number). `bash({ action: "list" })` lists them. `command` and `action` exclude each other.
 - The tool's description and every answer about a running job say: it has not passed or finished, so don't merge, report success or build on it before its result has come; don't edit files it is testing or building; with nothing else to do, wait for the job (unless it never ends, as a server) instead of ending the turn, and don't poll.
 - A handed-back job's result comes as one message, which wakes an idle agent. No message comes for a result a `wait` got or for a job that was stopped. Check-ins come 2, 5 and 15 minutes after the start, then every 15 minutes, but none while the agent waits for the job.
 - A script (Code Mode) is handed back as a job by the same rules, whatever it waits for. It runs on, and the same actions control it; `stop` ends its commands with it. `read` and check-ins show its calls under way.
-- Inside a script `bash` waits for its command to finish, however long: the script is what is handed back. With `wait` (any number there), a command still running then is an error naming the job, never a partial result. A message ends no wait inside a script, it hands the script back; the action `wait` takes at most 10 minutes a call there too.
+- Inside a script `bash` waits for its command to finish, however long: the script is what is handed back. With `wait` (any number there), a command still running then is an error naming the job, never a partial result. A message ends no wait inside a script, it hands the script back; the action `wait` takes at most 5 minutes a call there too.
+- When the 5 minutes end a wait, the answer says once per job that this is long and often a sign that something is wrong, above all for tests: look at the output so far, find out what takes the time, and prefer running only what is needed, in parallel, or fixing the slow part, to starting it again unchanged. Nothing is ended for it: some builds rightly take long.
 - Running a command that already runs as a job in the same folder gives a warning.
 
 ## Which messages end a wait
@@ -45,7 +46,7 @@ After a restart of Pi or of the session's worker a command's job is reported los
 
 ## Times
 
-Environment variables of Pi's process, in seconds: `BACKGROUND_BASH_HAND_BACK` (600, and at most that; also a `wait` action's that names no time), `BACKGROUND_BASH_CHECK_INS` (`120,300,900`), and `BACKGROUND_BASH_SCRIPT_HAND_BACK` (120), for a command of a script that is not handed back itself.
+Environment variables of Pi's process, in seconds: `BACKGROUND_BASH_HAND_BACK` (300, and at most that; also a `wait` action's that names no time), `BACKGROUND_BASH_CHECK_INS` (`120,300,900`), and `BACKGROUND_BASH_SCRIPT_HAND_BACK` (120), for a command of a script that is not handed back itself.
 
 ## Turn it off
 

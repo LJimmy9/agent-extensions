@@ -75,8 +75,12 @@ describe("a slow script", () => {
 			},
 		]);
 		await w.h.ask("Go.", context);
-		assert.match(last(), /Job \w{8}, this script, is still running after 2 s\. Not finished/);
+		assert.match(
+			last(),
+			/Job \w{8}, this script, is still running after 2 s\. It goes on in the background\.[\s\S]*Not finished/,
+		);
 		assert.match(last(), /- bash, for 2 s: echo first; sleep 8[\s\S]*first/);
+		assert.match(last(), /5 min is long[\s\S]*don't start the script again unchanged/);
 		assert.ok(!last().includes("REAL"));
 		assert.ok(took > 1_900 && took < 3_500, `${took} ms`);
 		const text = await message();

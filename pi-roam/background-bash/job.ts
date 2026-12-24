@@ -46,6 +46,8 @@ export type JobRow = {
 	fullOutputPath?: string;
 	/** The processes it left running, or that a stop couldn't end. */
 	left?: string[];
+	/** A script's: its agent was told that it takes long. */
+	toldLong?: true;
 };
 
 /** A conversation's jobs by id: the running ones and the last few that ended. */
@@ -106,6 +108,8 @@ export class Job {
 	outcome: Outcome | undefined;
 	/** Processes left when it ended. */
 	left: readonly string[] = [];
+	/** Its agent was told that it takes long, which is said once. */
+	toldLong = false;
 	/** Set at the first stop; the job then ends without a message. */
 	stopped = false;
 	env: ExecutionEnv | undefined;

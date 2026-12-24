@@ -11,13 +11,13 @@ function milliseconds(name: string, fallback: string): number[] {
  * The longest one command, script or `wait` action may hold the agent when no message comes; nothing it passes and no
  * variable raises it.
  */
-export const MAX_WAIT_MS = 600_000;
+export const MAX_WAIT_MS = 300_000;
 
 /** How long a command or script runs at least before a message hands it back: a quick one still gives its own result. */
 export const QUICK_MS = 1000;
 
 /** How long a command the model runs, a script, or a `wait` that names no time may take before it is handed back. */
-export const handBackMs = () => Math.min(milliseconds("BACKGROUND_BASH_HAND_BACK", "600")[0]!, MAX_WAIT_MS);
+export const handBackMs = () => Math.min(milliseconds("BACKGROUND_BASH_HAND_BACK", "300")[0]!, MAX_WAIT_MS);
 
 /** The same for a command of a script that is not handed back itself: there the script can't go on without it. */
 export const scriptHandBackMs = () => milliseconds("BACKGROUND_BASH_SCRIPT_HAND_BACK", "120")[0]!;

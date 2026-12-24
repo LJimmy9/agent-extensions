@@ -66,7 +66,7 @@ shared[SCRIPTS] ??= new Map();
 export const scripts: Map<string, RunningScript> = shared[SCRIPTS];
 
 const DESCRIPTION = `
-You wait for a script until it ends. When a message for you comes in meanwhile, or after 10 minutes, it is handed back: you get a job id, it runs on, and its result comes to you as a message. bash({ job, action }) controls it like a command's job. Inside a script, bash waits for its command to finish, however long (\`wait\` has no cap there: one that runs out is an error). Don't build on a script still running, and don't poll it: with nothing else to do, wait for it with action \`wait\` instead of ending your turn.`;
+You wait for a script until it ends. When a message for you comes in meanwhile, or after 5 minutes, it is handed back: you get a job id, it runs on, and its result comes to you as a message. More than 5 minutes is often a sign that something is wrong: find out what takes the time. bash({ job, action }) controls it like a command's job. Inside a script, bash waits for its command to finish, however long (\`wait\` has no cap there: one that runs out is an error). Don't build on a script still running, and don't poll it: with nothing else to do, wait for it with action \`wait\` instead of ending your turn.`;
 
 /** The base `codemode`, its scripts run as jobs; `task`: the script task as this plugin's code installs it. */
 export function withScriptJobs(base: ToolRegistration, task: ReturnType<typeof scriptTask>): ToolRegistration {
@@ -135,6 +135,7 @@ async function start(
 		(ctx) => endedWithin(api, script, handBackMs() - ran, ctx),
 		context,
 	);
+	const early = waited === true ? undefined : waited === false ? "limit" : waited;
 	const env = api.env;
 	const ended = await api.commit(async (tx) => {
 		const state = (await tx.task(script))?.state;
@@ -147,13 +148,14 @@ async function start(
 			status: "running",
 			output: "",
 			truncated: false,
+			...(early === "limit" ? { toldLong: true as const } : {}),
 		});
 		return undefined;
 	}, context);
 	if (ended === undefined) {
 		const calls = await callsUnderWay(api, await scriptOf(api, script, context), context);
 		return {
-			output: [{ type: "text", text: scriptHandBackText(id, api.now() - startedAt, calls, waited === "message") }],
+			output: [{ type: "text", text: scriptHandBackText(id, api.now() - startedAt, calls, early) }],
 		};
 	}
 	if (ended.status === "completed") return ended.result as unknown as ToolExecutionResult;
