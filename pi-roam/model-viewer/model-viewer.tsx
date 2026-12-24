@@ -2,9 +2,9 @@
 // what the file lacks. The engine, the bytes and the view are the file's: another file, or the pane closing, lets go of
 // all three. Elsewhere it is a box in a list, which it lets scroll and shares the browser's few contexts with.
 
-import { Button, IconButton, Text } from "@earendil-works/elanor-react";
+import { Button, Dropdown, IconButton, Text } from "@earendil-works/elanor-react";
 import { type Context, withAbortSignal } from "@earendil-works/pi-roam/v1";
-import { RestartAltIcon, useAction, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
+import { RestartAltIcon, useAction, useMessages, useNarrowViewport, usePopup } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps, ViewedFile } from "@earendil-works/pi-roam/v1/web/files";
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ModelFacts, ModelFailure, ModelView } from "./engine/contract.ts";
@@ -119,24 +119,14 @@ function Bar({ facts, view }: { readonly facts: ModelFacts; readonly view: Model
 				{t("facts", facts, facts.size, facts.metres)}
 			</span>
 			{clips.length > 1 ? (
-				<select
-					aria-label={t("animation")}
-					className={styles.clips}
-					data-model-clips=""
-					onChange={(event) => {
-						const index = Number(event.target.value);
+				<Clips
+					clip={clip}
+					names={clips}
+					onPick={(index) => {
 						setClip(index);
 						play(index);
 					}}
-					value={clip}
-				>
-					{clips.map((name, index) => (
-						// biome-ignore lint/suspicious/noArrayIndexKey: a file's clips never change, and two may share a name.
-						<option key={index} value={index}>
-							{name === "" ? t("clip", index + 1) : name}
-						</option>
-					))}
-				</select>
+				/>
 			) : null}
 			{clips.length > 0 ? (
 				<Button
@@ -165,6 +155,54 @@ function Bar({ facts, view }: { readonly facts: ModelFacts; readonly view: Model
 	);
 }
 
+/** Which of several animations plays. Its list lies over the page, outside the viewer: see `inClips`. */
+function Clips({
+	names,
+	clip,
+	onPick,
+}: {
+	readonly names: readonly string[];
+	readonly clip: number;
+	readonly onPick: (index: number) => void;
+}) {
+	const { t } = useMessages(messages);
+	const popup = usePopup();
+	const items = names.map((name, index) => ({ value: index, label: name === "" ? t("clip", index + 1) : name }));
+	return (
+		<Dropdown.Root<number>
+			items={items}
+			onOpenChange={popup.onOpenChange}
+			onValueChange={(next) => {
+				if (next !== null && next !== clip) onPick(next);
+			}}
+			open={popup.open}
+			value={clip}
+		>
+			<Dropdown.Trigger aria-label={t("animation")} className={styles.clips} data-model-clips="" variant="ghost">
+				<Dropdown.Value />
+				<Dropdown.Icon />
+			</Dropdown.Trigger>
+			<Dropdown.Portal data-model-clips-list="">
+				<Dropdown.Positioner align="end">
+					<Dropdown.Popup>
+						<Dropdown.List>
+							{items.map(({ value, label }) => (
+								<Dropdown.Item data-model-clip={value} key={value} value={value}>
+									<Dropdown.ItemText>{label}</Dropdown.ItemText>
+									<Dropdown.ItemIndicator />
+								</Dropdown.Item>
+							))}
+						</Dropdown.List>
+					</Dropdown.Popup>
+				</Dropdown.Positioner>
+			</Dropdown.Portal>
+		</Dropdown.Root>
+	);
+}
+
+/** Whether an event is in the list of animations: a press there leaves the model held. */
+const inClips = ({ target }: Event) => target instanceof Element && target.closest("[data-model-clips-list]") !== null;
+
 /** Whether `element` is somewhere else than in the File pane: inside a list, which the reader scrolls. */
 const isInline = (element: HTMLElement) => element.closest("[data-files-shown]") === null;
 
@@ -178,10 +216,12 @@ function useHeld(place: RefObject<HTMLDivElement | null>, inline: boolean, view:
 	useEffect(() => {
 		if (!held) return;
 		const elsewhere = (event: Event) => {
-			if (!place.current?.contains(event.target as Node)) setHeld(false);
+			if (!place.current?.contains(event.target as Node) && !inClips(event)) setHeld(false);
 		};
 		const letGo = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return;
+			// The open list's own, also before it has the focus.
+			if (place.current?.querySelector('[data-model-clips][aria-expanded="true"]')) return;
 			// This Escape is the model's: it closes nothing around it.
 			event.preventDefault();
 			event.stopImmediatePropagation();

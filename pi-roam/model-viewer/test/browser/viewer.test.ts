@@ -243,6 +243,42 @@ it("draws only when something changes: a turn, a zoom, an animation that plays",
 	assert.equal(await draws(), paused, "paused");
 });
 
+const CLIPS = "[data-model-clips]";
+const option = (index: number) => `[data-model-clip="${index}"]`;
+/** Closed, its list hidden: Base UI keeps it in the page, for picking by typing. */
+const closed = () =>
+	shown.page.browser.wait(
+		`document.querySelector('${CLIPS}').ariaExpanded === "false" && !document.querySelector('[data-model-clip]')?.clientHeight`,
+	);
+const focused = (selector: string) => evaluate<boolean>(`document.activeElement?.matches('${selector}') === true`);
+
+it("plays the animation picked from Pi's own list, by mouse and by keys", { skip }, async () => {
+	const { browser } = shown.page;
+	await opens(await file("clips.glb", boxGlb({ moving: true })));
+	assert.equal(await text(CLIPS), "Turn");
+	assert.equal(await evaluate(`document.querySelector('${CLIPS}').ariaLabel`), "Animation");
+
+	await browser.click(CLIPS);
+	await browser.settled(option(1));
+	await browser.click(option(1));
+	await closed();
+	assert.equal(await text(CLIPS), "Lift");
+	assert.equal(await text("[data-model-play]"), "Pause", "a pick plays");
+	assert.equal(await focused(CLIPS), true, "the focus is back");
+	const before = await draws();
+	await frames(15);
+	assert.ok((await draws()) - before >= 10, "it moves");
+	await browser.click("[data-model-play]");
+
+	await evaluate(`(document.querySelector('${CLIPS}').focus(), true)`);
+	await browser.enter();
+	await browser.settled(option(1));
+	await browser.escape();
+	await closed();
+	assert.equal(await text("[data-model-play]"), "Play", "Escape picks nothing");
+	assert.equal(await focused(CLIPS), true);
+});
+
 it("lets go of everything when its tab closes", { skip }, async () => {
 	const { browser } = shown.page;
 	await opens(await file("one.glb", boxGlb({ moving: true })));
@@ -357,6 +393,27 @@ it(
 		await shown.show(await file("notes.txt", "none"));
 	},
 );
+
+it("stays held while its list of animations is open, whose Escape is its own", { skip }, async () => {
+	const { browser } = shown.page;
+	await list("clips.list", [1]);
+	await browser.click('[data-row="1"] canvas');
+	assert.equal(await held(), true);
+	await browser.click(CLIPS);
+	await browser.settled(option(1));
+	await browser.escape();
+	await closed();
+	assert.equal(await held(), true, "Escape closes the list alone");
+	await browser.click(CLIPS);
+	await browser.settled(option(1));
+	await browser.click(option(1));
+	await closed();
+	assert.equal(await text(CLIPS), "Lift");
+	assert.equal(await held(), true, "a pick is not a press elsewhere");
+	await browser.escape();
+	assert.equal(await held(), false);
+	await shown.show(await file("notes.txt", "none"));
+});
 
 it("lets a finger scroll the list over it until a tap", { skip }, async () => {
 	const { browser } = shown.page;

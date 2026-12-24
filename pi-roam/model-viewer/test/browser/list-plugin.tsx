@@ -1,4 +1,5 @@
 // A scrolling list over the page with the registered model viewer in each row, as another plugin's card mounts it.
+// Below Pi's menus, as a card is.
 
 import { defineFacet, plugin } from "@earendil-works/pi-roam/v1";
 import { useRegistry } from "@earendil-works/pi-roam/v1/web";
@@ -14,7 +15,7 @@ function List({ file, onStatus }: FileViewerProps) {
 	const [open, setOpen] = useState<readonly number[]>([]);
 	useEffect(() => onStatus({ kind: "shown" }), [onStatus]);
 	return createPortal(
-		<div data-list="" style={{ position: "fixed", inset: 0, zIndex: 99, overflow: "auto", background: "Canvas" }}>
+		<div data-list="" style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "auto", background: "Canvas" }}>
 			{ROWS.map((row) => (
 				<div key={row} data-row={row}>
 					<button
