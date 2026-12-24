@@ -10,7 +10,8 @@
 		"./contract.web.ts": "./contract.web.ts"
 	},
 	"scripts": {
-		"test": "node --import @earendil-works/pi-roam/v1/testing/register --test \"test/*.test.ts\""
+		"test": "node --import @earendil-works/pi-roam/v1/testing/register --test \"test/*.test.ts\"",
+		"test:nvim": "nvim --clean --headless -l test/nvim/run.lua"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-roam": "^1.10.0"

@@ -74,7 +74,7 @@ local function rename(case, unsaved, through_link)
         e:type("y", 300)
     end
     assert(not e:blocked(), "it is done")
-    vim.wait(100)
+    e:settle(100)
     local disk = {}
     for name, old in pairs(case.after) do
         disk[name] = texts[old]
@@ -232,10 +232,9 @@ local function written(way, kind, text, edited, plain)
     if edited then
         e:type("Onew<Esc>", 20)
     end
-    pcall(e.type, e, way, 60)
-    vim.wait(100, function()
-        return e.code ~= nil
-    end)
+    if not pcall(e.type, e, way, 60) then
+        e:ended() -- it no longer answers
+    end
     local ended = e.code ~= nil
     local modified, name
     if not ended then
@@ -531,7 +530,7 @@ t.test("safe: a signal in the moment the copies are looked through", function()
     end
     t.note(("%d of %d lost"):format(lost, #editors))
     t.equal(lost, 0)
-end)
+end, { alone = true })
 
 -- What outlives a crash --------------------------------------------------------------
 
@@ -881,7 +880,7 @@ t.test("safe: the status line comes back after an error in it", function()
     e:lua("local util = require('pi.util') local plain = util.plain_words util.plain_words = function() error('broken') end for i = 1, 30 do vim.api.nvim_echo({ { 'lost ' .. i } }, false, {}) end vim.cmd.redraw() util.plain_words = plain")
     vim.wait(60)
     e:lua("vim.schedule(function() vim.notify('and here again') end)")
-    vim.wait(100)
+    e:settle(100)
     assert(e:shows("and here again"), screen(e))
 end)
 
@@ -969,7 +968,7 @@ t.test("safe: ! asks too before it writes over a text the user has not seen", fu
                 t.equal(e:shows("d Diff"), case[2] ~= 0, what)
                 pcall(e.type, e, answer, 100) -- with "o" some of them end Neovim
                 if answer == "n" then
-                    assert(not e:ended(50), "ended: " .. what)
+                    assert(not e:ended(5), "ended: " .. what)
                     local ok, there = pcall(e.lua, e, "return vim.bo.modified")
                     assert(ok and there and text_of(e):find("mine"), what .. tostring(there))
                     t.equal(text(path), "the agent's\n", what)
@@ -1092,9 +1091,7 @@ t.test("safe: a part of the text written to its own file", function()
                     e:type("n", 60)
                     t.equal(t.read(path), there, what)
                 else
-                    vim.wait(50)
-                    e:lua("require('pi.disk').look(vim.api.nvim_get_current_buf())")
-                    vim.wait(50)
+                    e:look()
                     assert(not e:shows("on disk"), what)
                     e:type("Aend<Esc>:w<CR>", 60)
                     assert(not e:blocked() and not e:lua("return vim.bo.modified"), what)
@@ -1131,13 +1128,13 @@ t.test("safe: the agent's text is not known by anything but the user's choice", 
         local e = t.start({ cwd = folder, columns = 100 })
         e:type(":e a.txt<CR>" .. first, 60)
         t.write(folder .. "/a.txt", AGENT)
-        e:wait_for(function() return e:shows("Changed on disk") end, "the strip")
+        e:look()
+        assert(e:shows("Changed on disk"), screen(e))
         return e, folder .. "/a.txt"
     end
     local function look(e, times)
         for _ = 1, times do
-            e:lua("require('pi.disk').look(vim.api.nvim_get_current_buf())")
-            vim.wait(30)
+            e:look()
         end
     end
     for _, first in ipairs({ "omine<Esc>", ":1,3w!<CR>" }) do

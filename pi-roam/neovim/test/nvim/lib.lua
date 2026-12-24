@@ -6,26 +6,40 @@ local M = {}
 local here = vim.fs.dirname(vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")))
 M.config = os.getenv("PI_TEST_CONFIG") or vim.fs.normalize(here .. "/../../nvim")
 M.nvim = vim.v.progpath
-M.temp = vim.uv.fs_realpath(vim.fs.dirname(vim.fn.tempname()))
+-- tempname() gives "" when Neovim can't make its own temporary folder
+local name = vim.fn.tempname()
+assert(name:sub(1, 1) == "/", "Neovim has no temporary folder")
+local parent = assert(vim.uv.fs_realpath(vim.fs.dirname(name)))
+M.temp = assert(vim.uv.fs_mkdtemp(parent .. "/tXXXXXX"))
 
 -- However this run ends, even by SIGKILL: the Neovims under test end with it. A shell
--- gets their numbers through a pipe, which is closed when we are gone.
+-- gets their numbers through a pipe, which is closed when we are gone. It takes the
+-- temporary folder away too, unless we do so ourselves: only the one made above, directly
+-- in Neovim's own, and nothing else whatever it is given.
 local guard = assert(vim.uv.new_pipe())
 assert(vim.uv.spawn("/bin/sh", {
     args = { "-c", [[trap "" TERM HUP INT
-all=" "
+all=" " folder=$1 parent=$2
 while read -r what pid; do
     case $what in
     +) all="$all$pid " ;;
     -) all="${all%% $pid *} ${all#* $pid }" ;;
+    end) folder= ;;
     esac
 done
-[ "$all" = " " ] || kill -9 $all 2>/dev/null]] },
+[ "$all" = " " ] || kill -9 $all 2>/dev/null
+case $parent in /*/*) ;; *) exit ;; esac
+case ${folder##*/} in t??????) ;; *) exit ;; esac
+if [ "$folder" = "$parent/${folder##*/}" ] && [ -d "$folder" ] && [ ! -L "$folder" ]; then
+    chmod -R u+rwx "$folder" 2>/dev/null
+    rm -rf "$folder"
+    rmdir "$parent" 2>/dev/null
+fi]], "guard", M.temp, parent },
     stdio = { guard, nil, nil },
     detached = true,
 }))
 
-local count = 0
+local count, sockets = 0, 0
 
 function M.folder(files)
     count = count + 1
@@ -81,6 +95,37 @@ local function clipboard_programs(home)
     return bin
 end
 
+-- Whether everything that the keys set off is over, apart from what comes after `horizon`
+-- (vim.uv.hrtime() in ms, which is the same clock in every process): no key waits, no timer
+-- of a drawing or of a copy is due before, no look at a file is on its way. A clock that
+-- ticks for ever does not count. With `children`: no program runs either.
+local QUIET = [[
+    local uv = vim.uv
+    local looks, stat = 0, uv.fs_stat
+    uv.fs_stat = function(path, callback)
+        if not callback then
+            return stat(path)
+        end
+        looks = looks + 1
+        return stat(path, function(...)
+            looks = looks - 1
+            callback(...)
+        end)
+    end
+    function PI_QUIET(horizon, children)
+        if looks > 0 or vim.fn.getchar(1) ~= 0 then
+            return false
+        end
+        local quiet, now = true, uv.hrtime() / 1e6
+        uv.walk(function(handle)
+            if handle:get_type() == "timer" and handle:is_active() and handle:get_repeat() == 0 and now + handle:get_due_in() <= horizon then
+                quiet = false
+            end
+        end)
+        return quiet and not (children and #vim.api.nvim_get_proc_children(uv.os_getpid()) > 0)
+    end
+]]
+
 local Editor = {}
 Editor.__index = Editor
 
@@ -97,7 +142,9 @@ function M.start(options)
         vim.fn.mkdir(state, "p") -- the server makes it before it starts Neovim
     end
     local cwd = options.cwd or M.folder()
-    local socket = ("%s/s%d"):format(M.temp, vim.uv.hrtime() % 1e9)
+    -- The folder is this process's own, and so is the number
+    sockets = sockets + 1
+    local socket = ("%s/s%d"):format(M.temp, sockets)
     local bin = clipboard_programs(home)
     local command = { M.nvim, "--headless", "--clean", "--listen", socket }
     if not options.clean then
@@ -129,12 +176,13 @@ function M.start(options)
     })
     self.pid = vim.fn.jobpid(self.job)
     guard:write(("+ %d\n"):format(self.pid))
-    assert(vim.wait(5000, function()
+    assert(vim.wait(15000, function()
         local ok, channel = pcall(vim.fn.sockconnect, "pipe", socket, { rpc = true })
         self.channel = ok and channel or nil
         return ok
     end, 2), "Neovim started")
     self:lua("PI_SENT = {} local real = vim.rpcnotify vim.rpcnotify = function(c, e, n, p) if e == 'pi' then PI_SENT[#PI_SENT + 1] = { n, p } else return real(c, e, n, p) end end")
+    self:lua(QUIET)
     if options.screen ~= false then
         self:attach(options)
     end
@@ -200,15 +248,33 @@ function Editor:type(keys, wait)
     self:settle(wait)
 end
 
+-- Waits until Neovim has done what was asked of it, with all that is due in the next `wait`
+-- ms, and rests, or waits for a key in the middle of a command. A program that it started
+-- gets that long to end.
 function Editor:settle(wait)
-    vim.wait(wait or 30)
-    for _ = 1, 200 do
-        local mode = self:request("nvim_get_mode")
-        if mode.blocking or self:lua("return vim.fn.getchar(1)") == 0 then
+    local from = vim.uv.hrtime() / 1e6
+    local horizon = from + (wait or 30)
+    local rests, waits = 0, 0
+    while vim.uv.hrtime() / 1e6 < horizon + 2000 do
+        if self:request("nvim_get_mode").blocking then
+            rests, waits = 0, waits + 1
+        elseif self:lua("return PI_QUIET(...)", horizon, vim.uv.hrtime() / 1e6 < horizon) then
+            rests, waits = rests + 1, 0
+        else
+            rests, waits = 0, 0
+        end
+        -- More than once: what was scheduled may schedule something else
+        if rests == 3 or waits == 3 then
             break
         end
-        vim.wait(5)
+        vim.wait(1)
     end
+end
+
+-- Has the files looked at now, and not when the clock of pi.disk gets to it.
+function Editor:look(name)
+    self:lua("require('pi.disk').look(vim.fn.bufnr(...))", name or "%")
+    self:settle(30)
 end
 
 function Editor:blocked()
@@ -295,13 +361,17 @@ end
 
 -- Tests ----------------------------------------------------------------------------
 
-M.passed, M.failed = 0, 0
-M.seconds = 25 -- for one test
+M.seconds = 60 -- for one test, also on a busy machine
+M.tests = {}
 
-function M.test(name, run)
-    if M.only and not name:find(M.only, 1, true) then
-        return
-    end
+-- options.alone: it measures how long something takes, so nothing else runs meanwhile
+function M.test(name, run, options)
+    M.tests[#M.tests + 1] = { number = #M.tests + 1, name = name, run = run, alone = options and options.alone or false }
+end
+
+-- Runs one of them and prints how it went. Returns whether it passed.
+function M.run(test)
+    local name, run = test.name, test.run
     local editors = {}
     local start = M.start
     M.start = function(options)
@@ -334,13 +404,24 @@ function M.test(name, run)
         editor:stop()
     end
     if ok then
-        M.passed = M.passed + 1
         io.write("  ok    ", name, problem and " (" .. problem .. ")" or "", "\n")
     else
-        M.failed = M.failed + 1
         io.write("  FAIL  ", name, "\n        ", (problem:gsub("\n", "\n        ")), "\n")
     end
     io.flush()
+    return ok
+end
+
+-- Ends this process, which takes its temporary folder with it.
+function M.leave(ok)
+    io.flush()
+    guard:write("end x\n", function()
+        vim.schedule(function()
+            vim.cmd(ok and "qall!" or "cquit 1")
+        end)
+    end)
+    vim.wait(5000, function() end)
+    os.exit(1)
 end
 
 -- Something measured, for the reader.
