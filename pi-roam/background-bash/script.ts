@@ -19,9 +19,10 @@ import {
 } from "@earendil-works/pi-roam/v1/worker";
 import { unlessMessage } from "./interrupt.ts";
 import { checkInTimer, closeRow, JobsDoc, jobs, keepRow, onStops, sender, stopsOf } from "./job.ts";
+import { changed } from "./live.ts";
 import { backgroundBash } from "./plugin.ts";
 import { type Found, scan } from "./processes.ts";
-import { handBackMs, QUICK_MS } from "./settings.ts";
+import { allowance, QUICK_MS, type Waited } from "./settings.ts";
 import { lastPart } from "./tail.ts";
 import { type CallUnderWay, endText, scriptCheckInText, scriptHandBackText } from "./texts.ts";
 
@@ -49,9 +50,11 @@ type ScriptResult = {
 type ScriptRuntime = TaskRuntime<ScriptInput, ScriptState, ScriptResult, object>;
 
 /** A script while it runs in this process. */
-export type RunningScript = {
+export type RunningScript = Waited & {
 	readonly conversation: ConversationId;
 	readonly script: TaskId;
+	readonly command: string;
+	readonly startedAt: number;
 	/** Who waits for its end: they tell it, no message does. */
 	waiting: number;
 	checkInAt: (time: number) => void;
@@ -66,7 +69,7 @@ shared[SCRIPTS] ??= new Map();
 export const scripts: Map<string, RunningScript> = shared[SCRIPTS];
 
 const DESCRIPTION = `
-You wait for a script until it ends. When a message for you comes in meanwhile, or after 5 minutes, it is handed back: you get a job id, it runs on, and its result comes to you as a message. More than 5 minutes is often a sign that something is wrong: find out what takes the time. bash({ job, action }) controls it like a command's job. Inside a script, bash waits for its command to finish, however long (\`wait\` has no cap there: one that runs out is an error). Don't build on a script still running, and don't poll it: with nothing else to do, wait for it with action \`wait\` instead of ending your turn.`;
+You wait for a script at most 30 seconds. Then, or when a message for you comes in, it is handed back: you get a job id, it runs on, and its result comes to you as a message. bash({ job, action }) controls it like a command's job. Inside a script, bash waits for its command to finish, however long (one that runs out of its \`wait\` is an error). Don't build on a script still running.`;
 
 /** The base `codemode`, its scripts run as jobs; `task`: the script task as this plugin's code installs it. */
 export function withScriptJobs(base: ToolRegistration, task: ReturnType<typeof scriptTask>): ToolRegistration {
@@ -129,13 +132,13 @@ async function start(
 		context,
 	);
 	const ran = api.now() - startedAt;
+	const { ms } = allowance({ unreasoned: ran }, undefined);
 	const waited = await unlessMessage(
 		api,
 		Math.max(0, QUICK_MS - ran),
-		(ctx) => endedWithin(api, script, handBackMs() - ran, ctx),
+		(ctx) => endedWithin(api, script, ms, ctx),
 		context,
 	);
-	const early = waited === true ? undefined : waited === false ? "limit" : waited;
 	const env = api.env;
 	const ended = await api.commit(async (tx) => {
 		const state = (await tx.task(script))?.state;
@@ -148,14 +151,21 @@ async function start(
 			status: "running",
 			output: "",
 			truncated: false,
-			...(early === "limit" ? { toldLong: true as const } : {}),
 		});
 		return undefined;
 	}, context);
 	if (ended === undefined) {
+		const running = scripts.get(id);
+		if (running !== undefined)
+			Object.assign(running, { unreasoned: Math.min(api.now() - startedAt, ran + ms), told: true });
 		const calls = await callsUnderWay(api, await scriptOf(api, script, context), context);
 		return {
-			output: [{ type: "text", text: scriptHandBackText(id, api.now() - startedAt, calls, early) }],
+			output: [
+				{
+					type: "text",
+					text: scriptHandBackText(id, api.now() - startedAt, calls, waited === "message" ? waited : "asked"),
+				},
+			],
 		};
 	}
 	if (ended.status === "completed") return ended.result as unknown as ToolExecutionResult;
@@ -265,7 +275,7 @@ export function scriptTask(archived: (conversation: ConversationId) => boolean) 
 }
 
 async function run(
-	{ id, startedAt, caller }: ScriptInput,
+	{ id, code, startedAt, caller }: ScriptInput,
 	{ script, stops }: { readonly script: TaskId; readonly stops: number },
 	archived: (conversation: ConversationId) => boolean,
 	runtime: ScriptRuntime,
@@ -301,8 +311,17 @@ async function run(
 			return undefined;
 		}, context);
 	});
-	const entry: RunningScript = { conversation: conversationId, script, waiting: 0, checkInAt: checkIns.at, stop };
+	const entry: RunningScript = {
+		conversation: conversationId,
+		script,
+		command: code,
+		startedAt,
+		waiting: 0,
+		checkInAt: checkIns.at,
+		stop,
+	};
 	scripts.set(id, entry);
+	changed();
 	const unwatch = await onStops(runtime, stops, end, context);
 	// A cancelled call takes its script with it, as without this plugin. A handed back one completed.
 	runtime.waitForTask(caller, context).then(
@@ -341,6 +360,7 @@ async function run(
 		checkIns.end();
 		unwatch();
 		scripts.delete(id);
+		changed();
 	}
 }
 

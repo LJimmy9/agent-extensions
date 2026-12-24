@@ -1,4 +1,5 @@
-// The plugin on a session's worker: it wraps `bash` in every conversation, subagents' too, and brings the job task.
+// The plugin on a session's worker: it wraps `bash` in every conversation, subagents' too, brings the job task, and
+// serves the session's long calls.
 //
 // What ends jobs besides the agent: a Stop, which the job itself watches for (`job.ts`); archiving their subagent,
 // followed here in the session's settings; and the end of the session's work (archived or removed), a step of the
@@ -7,6 +8,7 @@
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { type ConversationKey, conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import {
+	admitBySessionAccess,
 	type ConversationId,
 	defineExtension,
 	type ToolRegistration,
@@ -14,8 +16,10 @@ import {
 	wrapTool,
 } from "@earendil-works/pi-roam/v1/worker";
 import { HarnessPlugins, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
+import { type RunningCall, RunningCalls } from "./contract.ts";
 import { jobs, jobTask } from "./job.ts";
 import { backgroundBash } from "./plugin.ts";
+import { followCalls, othersCalls, tellsMain } from "./running.ts";
 import { scripts, scriptTask, withScriptJobs } from "./script.ts";
 import { withJobs } from "./tool.ts";
 
@@ -38,8 +42,11 @@ export default defineFacet((host) => {
 			defineExtension({
 				name: backgroundBash.id("bash"),
 				tasks: [task, script],
+				hooks: [tellsMain(() => settings.value)],
 				wraps: [
-					wrapTool(BASH, (base) => withJobs(base, task)),
+					wrapTool(BASH, (base) =>
+						withJobs(base, task, (reader, now) => othersCalls(settings.value, reader, now)),
+					),
 					wrapTool(CODEMODE, (base) => withScriptJobs(base, script)),
 				],
 			}),
@@ -57,4 +64,24 @@ export default defineFacet((host) => {
 			async (unregister) => unregister(),
 		);
 	});
+	host.serve(
+		RunningCalls,
+		(_params, _principal, _admitted, self) => {
+			const settings = self.registry(SessionSettings);
+			const calls = self.writable<RunningCall[]>([]);
+			const following = followCalls(
+				() => settings.value,
+				(now) => calls.set(now),
+			);
+			// A subagent's name may come after its command.
+			self.on(settings, following.renew);
+			self.open(
+				async () => following,
+				async ({ end }) => end(),
+			);
+			const shown = self.derive([calls], ([now]) => now);
+			return { calls: () => shown };
+		},
+		{ admit: admitBySessionAccess(RunningCalls) },
+	);
 });

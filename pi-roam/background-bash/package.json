@@ -1,8 +1,11 @@
 {
 	"name": "jl-background-bash",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"license": "MIT",
 	"type": "module",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
 	"engines": {
 		"node": ">=26.15.1"
 	},

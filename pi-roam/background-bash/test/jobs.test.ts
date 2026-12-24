@@ -10,7 +10,7 @@ import { conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harn
 import { LiveDoc, ROOT_CONVERSATION_ID, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import { stopConversation } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { withScriptJobs } from "../script.ts";
-import { handBackMs, MAX_WAIT_MS } from "../settings.ts";
+import { allowance, freeMs, MAX_WAIT_MS } from "../settings.ts";
 import { withJobs } from "../tool.ts";
 import {
 	bash,
@@ -34,13 +34,15 @@ const HANGS = fileURLToPath(new URL("./hangs.mjs", import.meta.url));
 const CHROME = process.env.CHROME_BIN ?? "";
 const CHROME_LIBS = process.env.CHROME_LIBS ?? "";
 
-/** What an answer says once per job when the longest wait passed. */
-const LONG =
-	/goes on in the background\. But 5 min is long[\s\S]*look at the output so far and find out what takes the time[\s\S]*only what you need, in parallel, or fixing the slow part[\s\S]*don't start the (command|script) again unchanged/;
+/** What an agent is asked when its wait's time is up. */
+const ASKED = /what does the output show, why does it take this long, and is there a shorter way/;
+/** The same after it gave a reason. */
+const AGAIN = /You waited because: "[^"]+" Does the output bear that out\?/;
+const MISSING = /Waiting on needs a reason, and none was given/;
 
 /** What a running job's texts tell the agent. */
 const RULES =
-	/not passed or failed yet\. Don't merge, report success or build on it before its result has come, don't edit files it is testing or building[\s\S]*wait for it with action wait instead of ending your turn[\s\S]*Don't poll/;
+	/Not finished: don't report success, merge or build on it, don't edit files it is testing or building[\s\S]*don't end your turn as if it were done/;
 
 let w: World;
 let control: ChildProcess;
@@ -259,7 +261,7 @@ describe("messages", () => {
 		w = await world();
 		scripts(w.h, [
 			bash({ command: "sleep 1; echo end" }),
-			(text) => bash({ job: jobIn(text), action: "wait", wait: 5 }),
+			(text) => bash({ job: jobIn(text), action: "wait", wait: 5, reason: "It ends soon" }),
 			say("Done."),
 		]);
 		await w.h.ask("Build.", context);
@@ -269,98 +271,135 @@ describe("messages", () => {
 	});
 });
 
-describe("the limit of 5 minutes", () => {
-	it("caps commands, waits and the variable", () => {
-		assert.equal(MAX_WAIT_MS, 300_000);
-		assert.equal(handBackMs(), MAX_WAIT_MS);
-		times("3600");
-		assert.equal(handBackMs(), MAX_WAIT_MS);
-	});
-
-	it("shortened: it hands back a command, a wait and a script; a shorter wait counts, a timeout may be longer", async () => {
-		times("2");
-		w = await world();
+describe("the question after 30 seconds", () => {
+	/** Follows `steps`, each made from the answer before it; answers all of them and how long each took. */
+	const go = async (steps: readonly ((text: string, first: string) => ReturnType<typeof bash>)[]) => {
 		const seen: { text: string; ms: number }[] = [];
 		let began = 0;
-		const first = (args: Record<string, unknown>) => () => {
-			began = Date.now();
-			return bash(args);
-		};
-		const then = (make: (text: string) => ReturnType<typeof bash>) => (text: string) => {
-			seen.push({ text, ms: Date.now() - began });
-			began = Date.now();
-			return make(text);
-		};
-		scripts(w.h, [
-			first({ command: "echo up; sleep 600", timeout: 7 }),
-			then((text) => bash({ job: jobIn(text), action: "wait" })),
-			then(() => call("codemode", { code: 'await tools.bash({ command: "sleep 600" });' })),
-			then((text) => bash({ job: jobIn(text), action: "wait" })),
-			then((text) => bash({ job: jobIn(text), action: "wait", wait: 0.5 })),
-			then((text) => bash({ job: jobIn(text), action: "checkin", wait: 3600 })),
-			then(() => bash({ job: jobIn(seen[2]!.text), action: "stop" })),
-			then(() => bash({ command: "sleep 600", wait: 0.5 })),
-			then((text) => bash({ job: jobIn(text), action: "stop" })),
-		]);
-		await w.h.ask("Go.", context);
-		for (const at of [0, 1, 2]) {
-			assert.ok(seen[at]!.ms > 1_900 && seen[at]!.ms < 4_000, `answered after ${seen[at]!.ms} ms`);
-			assert.match(seen[at]!.text, /is still running after/);
-			assert.match(seen[at]!.text, RULES);
-			assert.doesNotMatch(seen[at]!.text, /a message for you came in/);
-		}
-		// Said once per job: not at the second wait for the command, nor when a message or a wait of its own ended it.
-		assert.deepEqual(
-			seen.map(({ text }) => LONG.test(text)),
-			[true, false, true, false, false, false, false, false],
+		scripts(
+			w.h,
+			[...steps, () => say("Done.")].map((make, at) => (text: string) => {
+				if (at > 0) seen.push({ text, ms: Date.now() - began });
+				began = Date.now();
+				return make(text, seen[0]?.text ?? "");
+			}),
 		);
-		// The timeout's result came in during this one.
-		assert.match(seen[3]!.text, /a message for you came in/);
-		assert.ok(seen[4]!.ms < 1_800 && seen[7]!.ms < 1_800, `${seen[4]!.ms}, ${seen[7]!.ms} ms`);
-		assert.match(seen[5]!.text, /comes in 1 h/);
-		const [text, ...more] = await messages();
-		assert.match(text!, /failed after 7 s/);
-		assert.deepEqual(more, []);
+		await w.h.ask("Go.", context);
+		return seen;
+	};
+	const wait =
+		(args: Record<string, unknown> = {}) =>
+		(_: string, first: string) =>
+			bash({ job: jobIn(first), action: "wait", ...args });
+	const stop = (_: string, first: string) => bash({ job: jobIn(first), action: "stop" });
+
+	it("comes after 30 seconds without a reason and at most 5 minutes with one", () => {
+		assert.equal(freeMs(), 30_000);
+		times("3600");
+		assert.equal(freeMs(), MAX_WAIT_MS);
+		times("30");
+		assert.deepEqual(allowance({}, undefined), { ms: 30_000, asked: true, missing: false });
+		assert.deepEqual(allowance({}, undefined, 10), { ms: 10_000, asked: false, missing: false });
+		assert.deepEqual(allowance({}, undefined, 120), { ms: 30_000, asked: true, missing: true });
+		assert.deepEqual(allowance({ unreasoned: 25_000 }, undefined, 10), { ms: 5_000, asked: true, missing: true });
+		assert.deepEqual(allowance({}, "why"), { ms: 300_000, asked: true, missing: false });
+		assert.deepEqual(allowance({ unreasoned: 30_000 }, "why", 900), { ms: 300_000, asked: true, missing: false });
 	});
 
-	it("is told at the first wait it ends, also of a job in the background, and ends nothing", async () => {
-		times("1.5");
+	it("hands a command back and asks; short waits add up; a reason buys time, and is asked about again", async () => {
+		times("2");
 		w = await world();
-		const seen: string[] = [];
-		const then = (make: (text: string) => ReturnType<typeof bash>) => (text: string) => {
-			seen.push(text);
-			return make(text);
-		};
-		const wait = (args: Record<string, unknown> = {}) =>
-			then(() => bash({ job: jobIn(seen[0]!), action: "wait", ...args }));
-		scripts(w.h, [
-			bash({ command: "sleep 7; echo END", background: true }),
-			wait({ wait: 0.3 }),
-			// A script's own wait: its agent would not read it.
-			then(() =>
-				call("codemode", {
-					code: `return (await tools.bash({ job: "${jobIn(seen[0]!)}", action: "wait", wait: 0.8 })).output;`,
-				}),
-			),
+		const seen = await go([
+			() => bash({ command: "echo up; sleep 600", wait: 0.5 }),
+			wait({ wait: 0.5 }),
+			wait({ wait: 60 }),
 			wait(),
-			wait(),
-			wait({ wait: 0.3 }),
-			then(() => say("Done.")),
+			wait({ wait: 60, reason: " \n " }),
+			wait({ wait: 2.5, reason: "It <b>builds</b>\nall of it" }),
+			(_, first) => bash({ job: jobIn(first), action: "list" }),
+			stop,
 		]);
-		await w.h.ask("Go.", context);
-		assert.deepEqual(
-			seen.map((text) => LONG.test(text)),
-			[false, false, false, true, false, false],
+		const asks = seen.map(({ text }) =>
+			[ASKED, AGAIN, MISSING].flatMap((each, at) => (each.test(text) ? ["asked", "again", "missing"][at]! : [])),
 		);
-		await eventually("the result", async () => ((await messages()).length > 0 ? true : undefined));
-		assert.match((await messages())[0]!, /finished with exit code 0[\s\S]*END/);
-		await idle();
+		assert.deepEqual(asks.slice(0, 6), [
+			[],
+			[],
+			["asked", "missing"],
+			["asked", "missing"],
+			["asked", "missing"],
+			["again"],
+		]);
+		const near = (at: number, ms: number) =>
+			assert.ok(seen[at]!.ms > ms - 100 && seen[at]!.ms < ms + 700, `${at}: ${seen[at]!.ms} ms`);
+		[500, 500, 1000, 0, 0, 2500].forEach((ms, at) => {
+			near(at, ms);
+		});
+		// The rules in full once per job.
+		assert.deepEqual(
+			seen.slice(0, 6).map(({ text }) => RULES.test(text)),
+			[true, false, false, false, false, false],
+		);
+		assert.match(seen[5]!.text, /You waited because: "It <b>builds<\/b> all of it"/);
+		assert.match(seen[6]!.text, /echo up; sleep 600 \(reason to wait: It <b>builds<\/b> all of it\)/);
+	});
+
+	it("doesn't come before a reason given up front is up, and leaves the result as it is", async () => {
+		times("0.5");
+		w = await world();
+		const seen = await go([
+			() => bash({ command: "echo one; sleep 1.5; echo two", reason: "The whole suite again" }),
+			() => bash({ command: "echo one; sleep 600", reason: "The whole suite again", wait: 1.5 }),
+			(text) => bash({ job: jobIn(text), action: "stop" }),
+		]);
+		assert.equal(seen[0]!.text, "one\ntwo\n");
+		assert.match(seen[1]!.text, /^one\n\n\n\[Job/);
+		assert.match(seen[1]!.text, AGAIN);
+		assert.ok(seen[1]!.ms > 1_400 && seen[1]!.ms < 2_500);
+	});
+
+	it("comes for a script too, whose own waits need no reason; a server in the background isn't asked about", async () => {
+		times("1");
+		w = await world();
+		const seen = await go([
+			() => call("codemode", { code: 'await tools.bash({ command: "sleep 2.5" }); return "WHOLE";' }),
+			wait(),
+			wait({ reason: "It sleeps" }),
+			() => bash({ command: "sleep 600", background: true }),
+			(text) => bash({ job: jobIn(text), action: "stop" }),
+		]);
+		assert.match(seen[0]!.text, ASKED);
+		assert.match(seen[0]!.text, RULES);
+		assert.match(seen[1]!.text, MISSING);
+		assert.ok(seen[1]!.ms < 700, `${seen[1]!.ms} ms`);
+		assert.match(seen[2]!.text, /a script, finished after 3 s[\s\S]*WHOLE/);
+		assert.doesNotMatch(seen[3]!.text, ASKED);
+	});
+
+	it("says when nothing was printed yet", async () => {
+		times("0.5");
+		w = await world();
+		const seen = await go([
+			() => bash({ command: "(echo up; sleep 600) | tail -5" }),
+			wait(),
+			stop,
+			() => bash({ command: "echo up; sleep 600" }),
+			(text) => bash({ job: jobIn(text), action: "stop" }),
+		]);
+		assert.deepEqual(
+			seen.map(({ text }) => /printed nothing yet/.test(text)),
+			[true, true, false, false, false],
+		);
 	});
 
 	it("is what the tools' descriptions say, with what to do meanwhile", async () => {
 		const tools = Object.fromEntries(
 			[
-				withJobs({ name: "bash", description: "", parameters: { properties: {} } } as never, undefined as never),
+				withJobs(
+					{ name: "bash", description: "", parameters: { properties: {} } } as never,
+					undefined as never,
+					() => undefined,
+				),
 				withScriptJobs({ name: "codemode", description: "" } as never, undefined as never),
 			].map((tool) => [tool.name, tool]),
 		);
@@ -368,16 +407,15 @@ describe("the limit of 5 minutes", () => {
 		const { bash: ours, codemode } = tools;
 		assert.match(
 			ours!.description,
-			/When a message for you comes in meanwhile, or after 5 minutes, it is handed back/,
+			/at most 30 seconds\. Then, or when a message for you comes in, it is handed back/,
 		);
 		assert.match(
 			ours!.description,
-			/has not passed or finished: don't merge, report success[\s\S]*don't edit files it is testing or building[\s\S]*wait for the job instead of ending your turn[\s\S]*Don't poll/,
+			/has not passed or finished: don't merge, report success[\s\S]*don't edit files it is testing or building[\s\S]*wait for the job instead of ending your turn/,
 		);
-		assert.match(codemode!.description, /or after 5 minutes, it is handed back[\s\S]*Don't build on a script still/);
-		assert.match(ours!.description, /sign that something is wrong[\s\S]*don't start it again unchanged/);
-		assert.match(JSON.stringify(ours), /at most 300 for both/);
-		assert.doesNotMatch(JSON.stringify(tools), /\b10 (seconds|minutes)\b|\b600\b/);
+		assert.match(codemode!.description, /at most 30 seconds[\s\S]*Don't build on a script still/);
+		// The reason is only the parameter's own line's.
+		assert.doesNotMatch(ours!.description + codemode!.description, /reason/);
 	});
 });
 
@@ -443,7 +481,8 @@ describe("controls", () => {
 		assert.doesNotMatch(answers[0]!, /same command is already running/);
 		const own = jobIn(answers[0]!);
 		assert.match(answers[1]!, new RegExp(`same command is already running in this folder as job ${own}`));
-		await eventually("the jobs' processes", () => (marked().length >= 3 ? true : undefined));
+		// A shell and its `sleep` each.
+		await eventually("the jobs' processes", () => (marked().length >= 6 ? true : undefined));
 		for (const pid of marked()) process.kill(pid, "SIGKILL");
 	});
 
@@ -517,7 +556,7 @@ describe("what ends a job from outside", () => {
 	it("a Stop after it was handed back, in a run and idle", async () => {
 		times("0.2");
 		w = await world();
-		for (const next of [bash({ command: "sleep 30", wait: 30 }), say("ok")]) {
+		for (const next of [bash({ command: "sleep 30", wait: 30, reason: "It sleeps" }), say("ok")]) {
 			scripts(w.h, [bash({ command: detached }), next]);
 			const asked = w.h.ask("Go.", context);
 			await eventually("the hand-back", () =>
@@ -598,7 +637,7 @@ describe("what ends a job from outside", () => {
 		await w.h.ask("Go.", context);
 		const id = jobIn(last());
 		await w.h.reload(context);
-		scripts(w.h, [bash({ job: id, action: "wait", wait: 20 })]);
+		scripts(w.h, [bash({ job: id, action: "wait", wait: 20, reason: "It ends soon" })]);
 		await w.h.ask("Wait.", context);
 		assert.match(last(), /finished with exit code 0[\s\S]*survived/);
 	});

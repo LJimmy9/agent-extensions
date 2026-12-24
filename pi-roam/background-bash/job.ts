@@ -19,9 +19,10 @@ import {
 	type Tx,
 } from "@earendil-works/pi-roam/v1/worker";
 import { StopsDoc } from "@earendil-works/pi-roam/v1/worker/sessions";
+import { changed } from "./live.ts";
 import { backgroundBash } from "./plugin.ts";
 import { type Found, scan, sweep } from "./processes.ts";
-import { checkInsMs } from "./settings.ts";
+import { checkInsMs, type Waited } from "./settings.ts";
 import { lastPart, Tail } from "./tail.ts";
 import { checkInText, endText } from "./texts.ts";
 
@@ -46,8 +47,6 @@ export type JobRow = {
 	fullOutputPath?: string;
 	/** The processes it left running, or that a stop couldn't end. */
 	left?: string[];
-	/** A script's: its agent was told that it takes long. */
-	toldLong?: true;
 };
 
 /** A conversation's jobs by id: the running ones and the last few that ended. */
@@ -87,7 +86,7 @@ export type Outcome =
 type Waiter = (ended: boolean) => void;
 
 /** One command while it runs. */
-export class Job {
+export class Job implements Waited {
 	readonly id: string;
 	readonly marker: string;
 	readonly command: string;
@@ -108,8 +107,11 @@ export class Job {
 	outcome: Outcome | undefined;
 	/** Processes left when it ended. */
 	left: readonly string[] = [];
-	/** Its agent was told that it takes long, which is said once. */
-	toldLong = false;
+	reason: string | undefined;
+	unreasoned = 0;
+	told = false;
+	/** Started to go on in the background, as a server. */
+	background = false;
 	/** Set at the first stop; the job then ends without a message. */
 	stopped = false;
 	env: ExecutionEnv | undefined;
@@ -179,7 +181,9 @@ export class Job {
 				this.tail.push(typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk), skipped !== undefined);
 				this.call?.output(chunk, skipped);
 			},
-			retainedOutput: () => this.call?.retainedOutput() ?? this.tail.read(),
+			// The call's own begins with a reason (`tool.ts`).
+			retainedOutput: () =>
+				(this.reason === undefined ? this.call?.retainedOutput() : undefined) ?? this.tail.read(),
 			diagnostic: (diagnostic) => this.call?.diagnostic(diagnostic),
 		};
 		return this.#run(api, withAbortSignal(this.#cancel.signal, context));
@@ -222,6 +226,7 @@ export class Job {
 	/** It ended with `outcome`; answers whether someone waited for it. */
 	end(outcome: Outcome): boolean {
 		this.outcome = outcome;
+		changed();
 		const { awaited } = this;
 		for (const waiter of [...this.#waiters]) waiter(true);
 		return awaited;
