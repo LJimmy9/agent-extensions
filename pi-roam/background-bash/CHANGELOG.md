@@ -7,6 +7,10 @@
 - An agent waits at most 5 minutes at a time for a command, a script or a job, 10 before. Nothing is ended then: it goes on in the background.
 - When the 5 minutes pass, the agent is told once per job that this is long, and to find out what takes the time instead of starting it again unchanged.
 
+### Fixed
+
+- The warning that the same command is already running names only the agent's own jobs, not another agent's of the session.
+
 ## [0.4.0]
 
 ### Added

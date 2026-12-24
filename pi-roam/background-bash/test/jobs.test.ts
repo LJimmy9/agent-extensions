@@ -425,6 +425,28 @@ describe("controls", () => {
 		assert.deepEqual(marked(), []);
 	});
 
+	it("an agent is told of its own running command only, not of another agent's", async () => {
+		w = await world({ more: ["subagents"] });
+		const command = "sleep 20; echo same";
+		const answers: string[] = [];
+		const again = (next: ReturnType<typeof say>) => (text: string) => {
+			answers.push(text);
+			return next;
+		};
+		scripts(
+			w.h,
+			[bash({ command, background: true }), spawnSub(["bash"]), say("ok")],
+			[bash({ command, background: true }), again(bash({ command, background: true })), again(say("SUB IDLE"))],
+		);
+		await w.h.ask("Go.", context);
+		await eventually("both answers", () => (answers.length === 2 ? true : undefined));
+		assert.doesNotMatch(answers[0]!, /same command is already running/);
+		const own = jobIn(answers[0]!);
+		assert.match(answers[1]!, new RegExp(`same command is already running in this folder as job ${own}`));
+		await eventually("the jobs' processes", () => (marked().length >= 3 ? true : undefined));
+		for (const pid of marked()) process.kill(pid, "SIGKILL");
+	});
+
 	it("a finished command says what it left running, and stop ends that", async () => {
 		w = await world();
 		let left = "";

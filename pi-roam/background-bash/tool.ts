@@ -133,7 +133,11 @@ async function start(
 	const above = script ? ((await api.getTask(caller!.parent!, context))?.input as Caller) : undefined;
 	const inScriptJob = above?.kind === "nested";
 	const job = new Job(base, args, api, api.env!, caller?.parent);
-	const same = [...jobs.values()].find((each) => each.handed && each.command === job.command && each.cwd === job.cwd);
+	// Only the agent's own jobs: it can't control another conversation's.
+	const same = [...jobs.values()].find(
+		(each) =>
+			each.conversation === job.conversation && each.handed && each.command === job.command && each.cwd === job.cwd,
+	);
 	if (same !== undefined)
 		api.diagnostic({
 			severity: "warn",
