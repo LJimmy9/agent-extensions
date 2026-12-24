@@ -96,21 +96,10 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* A long name is cut, and the facts keep the larger part. */
 .clips {
-	min-inline-size: 0;
+	flex: none;
 	max-inline-size: 40%;
-	min-block-size: var(--semantic-dimension-size-small);
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-secondary);
-	text-overflow: ellipsis;
-}
-
-.clips option {
-	background: Canvas;
-	color: CanvasText;
 }
 
 .button {
@@ -121,9 +110,4 @@
 .bar[data-narrow] .clips {
 	min-block-size: var(--semantic-dimension-size-x-large);
 	min-inline-size: var(--semantic-dimension-size-x-large);
-}
-
-/* iOS zooms the page into a field with smaller text. */
-.bar[data-narrow] .clips {
-	font-size: 1rem;
 }

@@ -6,3 +6,8 @@
 	order: 1;
 	background: var(--semantic-color-background-canvas);
 }
+
+/* Outside the container, as quiet as Share beside it. */
+.cube[aria-pressed="false"] {
+	color: var(--semantic-color-icon-secondary);
+}

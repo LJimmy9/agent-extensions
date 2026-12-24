@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- The cube above the message box is grey like the Share button beside it while the agent works outside the container.
+
 ## [0.1.0]
 
 ### Added

@@ -101,6 +101,7 @@ function ChatButton({ session }: { readonly session: SessionId }) {
 						<IconButton
 							aria-label={label}
 							aria-pressed={inside}
+							className={styles.cube}
 							disabled={pending}
 							hierarchy={inside ? "secondary" : "tertiary"}
 							onClick={press}

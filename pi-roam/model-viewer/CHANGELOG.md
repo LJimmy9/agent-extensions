@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Changed
+
+- The menu of a model's animations looks and works like Pi's own menus.
+
 ## [0.1.0]
 
 ### Added
