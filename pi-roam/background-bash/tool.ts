@@ -223,7 +223,7 @@ async function start(
 	const { text: output, truncated } = job.tail.read();
 	if (!background && !script && reason === undefined) job.unreasoned = Math.min(api.now() - job.startedAt, ms);
 	const early = background || script ? undefined : earlyOf(finished, asked, missing);
-	const text = handBackText(job.id, api.now() - job.startedAt, job, early);
+	const text = handBackText(job.id, api.now() - job.startedAt, job, early, output === "");
 	if (!script) job.told = true;
 	// A script would take a result for the finished command's: it gets an error, unless it asked for a job.
 	if (script && !background) throw new Error(`${text}\nOutput so far:\n${output.slice(-4096)}`);

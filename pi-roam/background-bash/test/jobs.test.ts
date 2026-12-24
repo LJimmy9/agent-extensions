@@ -376,6 +376,22 @@ describe("the question after 30 seconds", () => {
 		assert.doesNotMatch(seen[3]!.text, ASKED);
 	});
 
+	it("says when nothing was printed yet", async () => {
+		times("0.5");
+		w = await world();
+		const seen = await go([
+			() => bash({ command: "(echo up; sleep 600) | tail -5" }),
+			wait(),
+			stop,
+			() => bash({ command: "echo up; sleep 600" }),
+			(text) => bash({ job: jobIn(text), action: "stop" }),
+		]);
+		assert.deepEqual(
+			seen.map(({ text }) => /printed nothing yet/.test(text)),
+			[true, true, false, false, false],
+		);
+	});
+
 	it("is what the tools' descriptions say, with what to do meanwhile", async () => {
 		const tools = Object.fromEntries(
 			[
