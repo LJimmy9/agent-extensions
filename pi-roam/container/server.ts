@@ -1,12 +1,10 @@
-// Makes, reaches and deletes the containers for Pi's Files, terminals and port forwards.
+// Makes, reaches and deletes the containers for Pi's Files and terminals.
 
-import { contribute, defineFacet, nul, union } from "@earendil-works/pi-roam/v1";
-import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { defineFacet, nul, union } from "@earendil-works/pi-roam/v1";
 import { Location } from "@earendil-works/pi-roam/v1/harness";
 import {
 	Connection,
 	connectionFetch,
-	OneThing,
 	piEnvDaemons,
 	placedFolder,
 	RemoteExecutionEnv,
@@ -19,7 +17,6 @@ import {
 	machineGone,
 	machineStatus,
 } from "@earendil-works/pi-roam/v1/server/environments";
-import { ForwardCarriers } from "@earendil-works/pi-roam/v1/server/ports";
 import { create, reach, remove } from "./container.ts";
 import { ContainerKind } from "./contract.ts";
 import { containerPlugin } from "./plugin.ts";
@@ -78,25 +75,6 @@ export default defineFacet((host, self) => {
 		},
 	});
 
-	// A container has the network of the machine it runs on, so its ports are that machine's.
-	contribute(host, containerPlugin.id("ports"), (part) => {
-		const carriers = part.registry(ForwardCarriers);
-		const device = part.get(OneThing, { kind: ThisDevice.name }).thing;
-		const here = () => device.value as MachineId;
-		const its = () => {
-			const carrier = carriers.value.get(ThisDevice.name)?.value;
-			if (!carrier) throw new Error("container: this Pi forwards no ports");
-			return carrier;
-		};
-		part.contribute(ForwardCarriers, [
-			{
-				kind: ContainerKind.name,
-				follow: (_, observer, context) => its().follow(here(), observer, context),
-				read: (_, context) => its().read(here(), context),
-				open: (_, request, context) => its().open(here(), request, context),
-				setPublic: (_, request, context) => its().setPublic(here(), request, context),
-				close: (_, forward, context) => its().close(here(), forward, context),
-			},
-		]);
-	});
+	// No forward carrier (`ForwardCarriers`): a container's ports are This device's, and a carrier isn't told who asks,
+	// so it couldn't check that they may use This device. Those who may, forward the port there.
 });

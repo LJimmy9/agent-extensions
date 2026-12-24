@@ -7,7 +7,7 @@ A button above the message box puts a chat in a container of its own, for trying
 
 The container starts empty, without your sign-ins. **What you don't push is gone once the chat is deleted.**
 
-It is **not a security boundary**: it uses the machine's network and has no limits. A server you start in it is reachable on the machine's `localhost`, and two containers can't use the same port. If the machine has an NVIDIA graphics card set up for Podman (CDI), the container has it too.
+It is **not a security boundary**: it uses the machine's network and has no limits. A server you start in it is reachable on the machine's `localhost`, and two containers can't use the same port. To open such a server from elsewhere, forward its port on This device: a container forwards none itself, so that needs access to This device. If the machine has an NVIDIA graphics card set up for Podman (CDI), the container has it too.
 
 ## Needs
 
