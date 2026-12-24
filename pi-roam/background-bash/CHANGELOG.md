@@ -9,7 +9,18 @@
 
 ### Changed
 
+- The question after 30 seconds says not to stop a command that changes things, such as an install, migration or deployment, unless that is surely safe, and to ask when unsure.
 - Ended jobs that left processes running are kept apart from the others (eight of each), so that later jobs don't make them impossible to find.
+
+## [0.6.1]
+
+### Changed
+
+- The agent reads that 30 seconds are no deadline: nothing is stopped then, and a `timeout` to stay under them only loses the work. The question asks for a shorter way that still checks what is needed.
+
+### Fixed
+
+- A check-in no longer comes twice when its timer fires a millisecond early.
 
 ## [0.6.0]
 

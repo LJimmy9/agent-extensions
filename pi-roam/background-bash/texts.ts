@@ -35,7 +35,7 @@ export function unfinishedText(what: "command" | "script", of: Waited, early?: E
 	if (early === "asked" || early === "missing")
 		lines.push(
 			of.reason === undefined
-				? `Look at it now: what does the output show, why does it take this long, and is there a shorter way (fewer tests, in parallel, only what changed)? If there is, stop it and do that. If not, wait on with action wait and a reason: one sentence why it takes this long and why nothing shorter does.`
+				? `Nothing was stopped. Look at it now: what does the output show, why does it take this long, and is there a shorter way that still checks what is needed (fewer tests, in parallel, only what changed)? If there is, stop it and do that. If it changes things, such as an install, migration or deployment, don't stop it unless you are sure that is safe; if unsure, leave it running and ask. If not, wait on with action wait and a reason: one sentence why it takes this long and why nothing shorter does.`
 				: `You waited because: "${of.reason}" Does the output bear that out? Stop it if it is stuck or there is a shorter way, or wait on with a new reason that says what the output showed.`,
 		);
 	if (silent && (early === "asked" || early === "missing"))

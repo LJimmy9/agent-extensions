@@ -15,9 +15,10 @@ An agent waits for a long `bash` command or Code Mode script with its turn open,
 
 ## The question after 30 seconds
 
-An agent waits 30 seconds for a command or script, in all: several short waits add up. Then it has it back and is asked: what does the output show, why does it take this long, is there a shorter way (fewer tests, in parallel, only what changed)? When nothing was printed yet, as with a pipe into `tail`, it reads that too. It stops the job and goes the shorter way, does something else meanwhile, or waits on with a `reason`: one sentence why it takes this long and why nothing shorter does. That buys up to 5 minutes (`wait` shortens them), then it is asked again, with its last reason. Every further wait needs a new one; without it, the wait ends at once and says so.
+An agent waits 30 seconds for a command or script, in all: several short waits add up. Then it has it back and is asked: what does the output show, why does it take this long, is there a shorter way that still checks what is needed (fewer tests, in parallel, only what changed)? When nothing was printed yet, as with a pipe into `tail`, it reads that too. It stops the job and goes the shorter way (not one that changes things, such as an install, migration or deployment, unless that is surely safe; when unsure, it asks), does something else meanwhile, or waits on with a `reason`: one sentence why it takes this long and why nothing shorter does. That buys up to 5 minutes (`wait` shortens them), then it is asked again, with its last reason. Every further wait needs a new one; without it, the wait ends at once and says so.
 
-- Nothing is ended for the question, and nobody judges a reason; it only has to be there.
+- Nothing is stopped for the question. The tool's description says so too: the 30 seconds are no deadline, and a `timeout` to stay under them only loses the work.
+- Nobody judges a reason; it only has to be there.
 - A command may come with its `reason`, when the agent knows before that it takes long. A script can't: its agent gives one when it waits on.
 - `background: true` holds no agent up, so it isn't asked.
 

@@ -465,12 +465,15 @@ export function checkInTimer(
 	const times = checkInsMs();
 	let disarm: (() => void) | undefined;
 	let over = false;
+	let planned = startedAt;
 	const at = (time: number) => {
+		planned = time;
 		disarm?.();
 		if (!over) disarm = runtime.setTimer(come, Math.max(0, time - runtime.now()));
 	};
 	const next = () => {
-		const ran = runtime.now() - startedAt;
+		// A timer may come a millisecond early: the check-in it came for is not planned again.
+		const ran = Math.max(runtime.now(), planned) - startedAt;
 		const listed = times.find((time) => time > ran);
 		at(listed === undefined ? runtime.now() + times.at(-1)! : startedAt + listed);
 	};
