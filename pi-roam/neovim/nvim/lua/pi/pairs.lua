@@ -145,21 +145,16 @@ end
 local function item_before(text, col, quote, inside)
     local pattern = item_pattern()
     text = text:sub(1, quote + 200) -- of a very long line
-    -- One that ends at the cursor or after it, then those after that one
+    -- One under the cursor first
     local found = vim.fn.matchstrpos(text, ("\\%%<%dc%s\\%%>%dc"):format(col + 1, pattern, col))
-    while true do
-        if found[2] < 0 then
-            found = vim.fn.matchstrpos(text, ("\\%%>%dc%s"):format(col, pattern))
-        end
-        local first, last = found[2] + 1, found[3]
-        if first == 0 or first > quote or first < col and last >= quote then
-            return false -- the last: it stands in a tag, whose start is behind the cursor
-        elseif first > col and inside and found[1]:find("^[%w_]") then
-            found, col = { "", -1, -1 }, math.max(last, first)
-        else
-            return true
-        end
+    if found[2] >= 0 then
+        -- Not a whole tag with the quote in it, whose start is behind the cursor
+        return found[2] + 1 == col or found[3] < quote
     end
+    -- Then the next one, in a single search: a string may be long and full of words
+    local no_word = inside and "[0-9A-Za-z_]\\@!" or ""
+    found = vim.fn.matchstrpos(text, ("\\%%>%dc%s%s"):format(col, no_word, pattern))
+    return found[2] >= 0 and found[2] + 1 < quote
 end
 
 -- Where the partner of the first pair of quotes is, unless something for % comes first.

@@ -309,6 +309,16 @@ t.test("keys: m goes between brackets and between quotes", function()
     e:type("m")
     t.equal(e:cursor()[2], part + 4)
     t.note(("%.0f ms in a line of 4 MB"):format((vim.uv.hrtime() - before) / 1e6))
+    -- A long string full of words that % knows, from the blank after the first
+    with(e, { 'x = "' .. ("if end "):rep(20000) .. '"' })
+    e:lua("vim.bo.filetype = 'lua'")
+    e:request("nvim_win_set_cursor", 0, { 1, 7 })
+    before = vim.uv.hrtime()
+    e:type("m")
+    t.equal(e:cursor(), { 1, 4 })
+    local took = (vim.uv.hrtime() - before) / 1e6
+    assert(took < 2000, took .. " ms")
+    t.note(("%.0f ms in a string of 40000 words"):format(took))
 end)
 
 t.test("keys: M goes on from match to match", function()
