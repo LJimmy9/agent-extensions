@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jl.container",
+	"version": "0.1.0",
+	"title": "Container",
+	"description": "A button above the message box puts a chat in a Podman container of its own, deleted with the chat.",
+	"icon": "layers",
+	"requires": ["pi.environments", "pi.harness", "pi.ports", "pi.providers", "pi.sessions", "pi.transcript"]
+}
