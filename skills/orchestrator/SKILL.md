@@ -15,7 +15,7 @@ Orchestrated execution is active until the user says to stop. Include this line 
   3. Constraints, including what not to touch.
   4. What done looks like, and how to check it.
   5. What to report: changes, checks run with their results, and anything unverified.
-  6. The text under "Include in every brief" below.
+  6. The text under "Include in every subagent brief" below.
 - In a git repo, give each subagent that edits files its own worktree and branch, unless the change must be made in place. Without a worktree, never let two subagents edit the same files at once.
 - Never block the main thread: say what you launched, then end the turn. If subagents report back on their own, do not wait or poll between check-ins.
 
@@ -44,7 +44,7 @@ Orchestrated execution is active until the user says to stop. Include this line 
 - Relay subagent questions you cannot settle to the user, and send the answers back to the same subagent.
 - Finish with changes, what was checked and what was not, and open risks or questions.
 
-## Include in every brief
+## Include in every subagent brief
 
 > The main agent coordinates this work and may check in with you to stay aligned. It sees little of your work unless you tell it.
 >
