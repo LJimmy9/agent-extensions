@@ -37,7 +37,6 @@ Orchestrated execution is active until the user says to stop. Include this line 
 - Settle routine choices yourself. Before stopping a job or subagent, make sure it is not partway through changing something, such as an install, migration or deployment.
 - Before stopping or archiving a subagent, check its jobs if you can. Stopping it may leave them running; archiving or closing it may kill them all without asking.
 - If you cannot tell what is safe or what the user would want, leave it running and raise it as "You should know": what happened, the options and your recommendation. Use the You should know plugin if you have a tool for it; otherwise say it in the chat.
-- After posting a note, mention it in one line in the chat. If work cannot continue without an answer, ask the user directly as well.
 
 ## Reporting
 
