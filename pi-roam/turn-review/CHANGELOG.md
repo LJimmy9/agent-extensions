@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Changed
+
+- The card and the counts look as the rest of Pi does: its own buttons, switch, text field and arrows, the same sizes, hover and focus. The counts are as high as Copy and Quote beside them, their icons as large and as dim.
+- On a keyboard, the arrow keys change between Files and Tool calls, as in Pi's other switches; Tab goes on to Close.
+- Renamed files are amber, as in the Changes pane, no longer violet.
+
+### Security
+
+- Comparing a repository before and after a turn no longer runs filter programs that the repository's own configuration sets, files it includes and submodules counted in. Filters set for the user or the machine, such as Git LFS, still run. Files with a filter that is off show their lines as they are on disk. Where a filter or hook has a name that is not valid UTF-8, git is not asked at all, and the folder is compared as one without git.
+
 ## [0.3.0]
 
 ### Added

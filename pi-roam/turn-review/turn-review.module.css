@@ -10,47 +10,55 @@
 	content: none;
 }
 
-/* Small as the row's icons are, a thumb's target around each. */
+/* As Copy and Quote beside them: as high, the row's own icon size, the icon dimmed until a pointer, a press or the focus
+ * is on it. The words are as strong as the time's, to stay readable. */
 .count {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	padding: 2px 6px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
+	min-block-size: var(--semantic-dimension-size-small);
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-x-small);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-	cursor: pointer;
 }
 
-.count svg {
-	inline-size: 1.25em;
-	block-size: 1.25em;
+.count > [aria-hidden] {
+	color: var(--semantic-color-icon-primary);
+	opacity: var(--semantic-number-opacity-message-pending);
+	transition: opacity var(--semantic-transition-fade-content-duration)
+		var(--semantic-transition-fade-content-timing-function);
 }
 
-.count::after {
-	content: "";
-	position: absolute;
-	inset-inline: -2px;
-	inset-block: 50% auto;
-	block-size: 44px;
-	translate: 0 -50%;
+.count:is(:focus-visible, :active, [aria-expanded="true"]) > [aria-hidden] {
+	opacity: var(--semantic-number-opacity-visible);
 }
 
-.count:hover,
 .count[aria-expanded="true"] {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-text-primary);
 }
 
+@media (hover: hover) {
+	.count:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+		color: var(--semantic-color-text-primary);
+	}
+
+	.count:hover > [aria-hidden] {
+		opacity: var(--semantic-number-opacity-visible);
+	}
+}
+
+/* A finger's target, up to its neighbour's. */
+@media (pointer: coarse) {
+	.count::after {
+		inset-block: calc((100% - var(--semantic-dimension-size-x-large)) / 2);
+		inset-inline: calc(var(--action-gap, 0px) / -2);
+	}
+}
+
 .lines {
 	flex: none;
 	display: inline-flex;
-	gap: 5px;
+	gap: var(--semantic-dimension-space-gap-x-small);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -69,6 +77,8 @@
 
 /* Over what floats above the message box, too. */
 .card {
+	/* The scroll bar's strip, which what stands in the card is clear of. */
+	--rail: var(--semantic-dimension-size-medium);
 	position: absolute;
 	z-index: 30;
 	display: flex;
@@ -81,13 +91,15 @@
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-primary);
 	box-shadow: var(--semantic-shadow-popup);
-	animation: come 180ms ease-out;
+	/* No movement where less of it is asked for: the token's duration is 0 then. */
+	animation: come var(--semantic-transition-movement-popup-duration)
+		var(--semantic-transition-movement-popup-timing-function);
 }
 
 @keyframes come {
 	from {
 		opacity: 0;
-		transform: translateY(12px);
+		transform: translateY(var(--semantic-dimension-travel-popup));
 	}
 }
 
@@ -131,7 +143,8 @@ section + section > .fold > .head {
 /* What opens it, and its comment button, clear of the scroll bar. */
 .row {
 	display: flex;
-	padding-inline-end: 28px;
+	align-items: center;
+	padding-inline-end: var(--rail);
 }
 
 .parts .row {
@@ -142,10 +155,11 @@ section + section > .fold > .head {
 	flex: 1;
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: var(--semantic-dimension-space-gap-small);
 	min-inline-size: 0;
-	min-block-size: 44px;
-	padding: 5px 0 5px 12px;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-large) 0;
 	border: 0;
 	background: transparent;
 	color: inherit;
@@ -159,50 +173,49 @@ section + section > .fold > .head {
 	padding-inline-start: 0;
 }
 
+/* As high a target as its row, and wider than it shows, up to what opens the row. */
 .comment {
-	flex: none;
-	display: grid;
-	place-items: center;
-	inline-size: 44px;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	color: var(--semantic-color-text-secondary);
-	cursor: pointer;
-	touch-action: manipulation;
+	--reach: var(--semantic-dimension-space-gap-small);
+	margin-inline-start: var(--reach);
 }
 
-.comment span {
-	display: grid;
-	place-items: center;
-	inline-size: 28px;
-	block-size: 28px;
-	border-radius: var(--semantic-dimension-radius-small);
+.comment::after {
+	content: "";
+	position: absolute;
+	inset-block: calc((100% - var(--semantic-dimension-size-x-large)) / 2);
+	inset-inline: calc(-1 * var(--reach)) 0;
 }
 
-.comment svg {
-	inline-size: 18px;
-	block-size: 18px;
+@media (pointer: coarse) {
+	.comment {
+		--reach: var(--semantic-dimension-space-padding-large);
+	}
 }
 
-.comment:hover span,
-.comment[aria-expanded="true"] span {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	color: var(--semantic-color-text-primary);
+.comment:not([data-done], :focus-visible, [aria-expanded="true"]) {
+	color: var(--semantic-color-icon-secondary);
 }
 
-/* Commented on: what is through in a list worked down. */
-.comment[data-done] span {
-	background: var(--semantic-color-background-fill-primary);
-	color: var(--semantic-color-text-on-primary-fill);
+.comment[aria-expanded="true"]:not([data-done])::before {
+	--icon-button-fill: var(--semantic-color-background-fill-ghost-neutral-hover);
 }
 
-/* Under its row, and with it at the top while a long diff scrolls. */
+@media (hover: hover) {
+	.comment:not([data-done]):hover {
+		color: var(--semantic-color-icon-primary);
+	}
+}
+
+/* Under its row, and with it at the top while a long diff scrolls. The Changes pane's form. */
 .box {
-	scroll-margin-block: 8px;
-	margin: 2px 34px 10px 12px;
-	padding: 8px 6px 4px 10px;
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	scroll-margin-block: var(--semantic-dimension-space-gap-small);
+	margin-block: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-medium);
+	margin-inline: var(--semantic-dimension-space-padding-large) var(--rail);
+	padding: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-warning);
 	border-radius: var(--semantic-dimension-radius-medium);
 	background: var(--semantic-color-background-canvas);
 }
@@ -211,60 +224,48 @@ section + section > .fold > .head {
 	margin-inline: 0;
 }
 
-.box:focus-within {
-	box-shadow: 0 0 0 3px var(--semantic-color-focus-halo);
-}
-
+/* As high as its words, up to five lines. */
 .box textarea {
-	display: block;
-	box-sizing: border-box;
-	inline-size: 100%;
-	min-block-size: 24px;
-	max-block-size: 120px;
-	padding: 2px;
-	border: 0;
-	outline: 0;
+	max-block-size: calc(5lh + 2 * var(--semantic-dimension-space-control-padding-block-small));
 	resize: none;
-	background: transparent;
-	color: inherit;
-	font: inherit;
 	field-sizing: content;
 }
 
 .box > div {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	justify-content: end;
-	gap: 4px;
+	gap: var(--semantic-dimension-space-gap-small);
 }
 
-.cancel,
-.add {
-	min-block-size: 36px;
-	padding: 0 12px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
+/* The card's actions in words, as the Changes pane's: quiet until a pointer is on one. */
+.quiet {
+	flex: none;
+	min-block-size: var(--semantic-dimension-size-small);
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-label);
-	white-space: nowrap;
-	cursor: pointer;
-	touch-action: manipulation;
+	font: var(--semantic-typography-ui-secondary);
 }
 
-.add {
-	color: var(--semantic-color-text-link);
-	font-weight: 600;
+@media (hover: hover) {
+	.quiet:hover:not([data-disabled]) {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+		color: var(--semantic-color-text-primary);
+	}
 }
 
-.add:disabled {
-	opacity: 0.45;
-	cursor: default;
+.quiet:active:not([data-disabled]) {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
 }
 
 @media (pointer: coarse) {
-	.cancel,
-	.add {
-		min-block-size: 44px;
+	.quiet {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+
+	.add::after {
+		inset-block: calc((100% - var(--semantic-dimension-size-x-large)) / 2);
 	}
 }
 
@@ -300,9 +301,9 @@ section + section > .fold > .head {
 
 /* Who gives a tool, before its name. */
 .from {
-	margin-inline-end: 6px;
-	padding: 1px 5px;
-	border-radius: 4px;
+	margin-inline-end: var(--semantic-dimension-space-control-gap-medium);
+	padding: var(--semantic-dimension-space-padding-xxx-small) var(--semantic-dimension-space-padding-x-small);
+	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	color: var(--semantic-color-text-primary);
 	font-weight: 500;
@@ -311,7 +312,7 @@ section + section > .fold > .head {
 .outcome {
 	flex: none;
 	display: inline-flex;
-	gap: 6px;
+	gap: var(--semantic-dimension-space-control-gap-medium);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -336,15 +337,15 @@ section + section > .fold > .head {
 	flex: none;
 	display: grid;
 	place-items: center;
-	inline-size: 28px;
-	block-size: 28px;
+	inline-size: var(--semantic-dimension-size-medium);
+	block-size: var(--semantic-dimension-size-medium);
 	border-radius: var(--semantic-dimension-radius-small);
 	background: color-mix(in oklab, var(--tone) 14%, transparent);
 	color: var(--tone);
 }
 
 /* Told apart by hue; as dark or light as the look's text asks for. */
-.icon[data-tone]:not([data-tone="pi"], [data-tone="other"]) {
+.icon[data-tone]:not([data-tone="pi"], [data-tone="other"], [data-tone="renamed"]) {
 	--tone: color-mix(in oklab, oklch(0.6 0.17 var(--hue)) 82%, var(--semantic-color-text-primary));
 }
 
@@ -356,7 +357,7 @@ section + section > .fold > .head {
 	--hue: 190;
 }
 
-.icon:is([data-tone="edit"], [data-tone="renamed"]) {
+.icon[data-tone="edit"] {
 	--hue: 300;
 }
 
@@ -380,9 +381,15 @@ section + section > .fold > .head {
 	--hue: 25;
 }
 
+/* The Changes pane's own. */
+.icon[data-tone="renamed"] {
+	--tone: var(--semantic-color-text-on-secondary-fill-warning);
+	background: var(--semantic-color-background-fill-secondary-warning);
+}
+
 .icon svg {
-	inline-size: 18px;
-	block-size: 18px;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
 }
 
 /* A picture's small one fills the tile; the tile's color stays around it. */
@@ -394,22 +401,32 @@ section + section > .fold > .head {
 }
 
 .icon:has(> .thumb[data-drawn]) {
+	position: relative;
 	overflow: hidden;
-	box-shadow: 0 0 0 1.5px var(--tone);
+}
+
+.icon:has(> .thumb[data-drawn])::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border: var(--semantic-dimension-border-width-medium) solid var(--tone);
+	border-radius: inherit;
+	pointer-events: none;
 }
 
 .thumb canvas:not([hidden]) {
 	display: block;
-	inline-size: 28px;
-	block-size: 28px;
+	inline-size: 100%;
+	block-size: 100%;
 }
 
 /* What is said of an opened file, and what opens it elsewhere. */
 .bar {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding: 2px 30px 2px 12px;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--rail);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
@@ -419,32 +436,10 @@ section + section > .fold > .head {
 	min-inline-size: 0;
 }
 
-.open {
-	flex: none;
-	min-block-size: 32px;
-	padding: 0 8px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
-	color: var(--semantic-color-text-link);
-	font: var(--semantic-typography-ui-tertiary);
-	cursor: pointer;
-	touch-action: manipulation;
-}
-
-.open:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
-@media (pointer: coarse) {
-	.open {
-		min-block-size: 44px;
-	}
-}
-
 .stage,
 .viewer {
-	padding: 4px 34px 14px 12px;
+	padding-block: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--rail);
 }
 
 .stage {
@@ -460,10 +455,11 @@ section + section > .fold > .head {
 /* Squares under it show where it is transparent. */
 .stage img {
 	--square: color-mix(in oklab, var(--semantic-color-text-primary) 13%, var(--semantic-color-background-canvas));
-	border-radius: 2px;
+	border-radius: var(--semantic-dimension-radius-small);
 	background:
-		repeating-conic-gradient(var(--square) 0 25%, var(--semantic-color-background-canvas) 0 50%) 0 0 / 16px 16px;
-	box-shadow: 0 0 0 1px var(--semantic-color-border-secondary);
+		repeating-conic-gradient(var(--square) 0 25%, var(--semantic-color-background-canvas) 0 50%) 0 0 /
+		var(--semantic-dimension-size-x-small) var(--semantic-dimension-size-x-small);
+	box-shadow: 0 0 0 var(--semantic-dimension-border-width-default) var(--semantic-color-border-secondary);
 }
 
 .stage img[data-sharp] {
@@ -477,7 +473,8 @@ section + section > .fold > .head {
 }
 
 .parts {
-	padding: 6px 30px 12px 26px;
+	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--semantic-dimension-space-padding-xx-large) var(--rail);
 }
 
 .parts > :first-child {
@@ -486,7 +483,7 @@ section + section > .fold > .head {
 
 .text {
 	margin: 0;
-	padding: 8px 10px;
+	padding: var(--semantic-dimension-space-padding-medium);
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-surface);
 	font: var(--semantic-typography-code-secondary);
@@ -498,38 +495,38 @@ section + section > .fold > .head {
 }
 
 /* Which way it opens. */
-.opener::before {
-	content: "";
+.chevron {
 	flex: none;
-	inline-size: 6px;
-	block-size: 6px;
-	margin-inline: 2px 4px;
-	border: solid var(--semantic-color-text-secondary);
-	border-width: 0 1.5px 1.5px 0;
-	rotate: -45deg;
+	display: inline-flex;
+	color: var(--semantic-color-icon-secondary);
 }
 
-.opener[aria-expanded="true"]::before {
-	rotate: 45deg;
+.chevron svg {
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
 }
 
-.head:has(> .row:hover) {
-	background: var(--semantic-color-background-surface);
+@media (hover: hover) {
+	.head:has(> .row:hover) {
+		background: var(--semantic-color-background-surface);
+	}
 }
 
 .fold p:not([class]) {
-	margin: 6px 0 10px;
+	margin-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	margin-inline: 0;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
 
 .parts .fold .text {
-	margin-block-end: 6px;
+	margin-block-end: var(--semantic-dimension-space-padding-small);
 }
 
 .note {
 	margin: 0;
-	padding: 12px 30px 12px 12px;
+	padding-block: var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--semantic-dimension-space-padding-large) var(--rail);
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -537,106 +534,100 @@ section + section > .fold > .head {
 	margin: 0;
 }
 
+/* Its words where those above it start. */
 .more {
-	min-block-size: 44px;
-	padding: 0 12px;
-	border: 0;
-	background: transparent;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-primary);
-	text-decoration: underline;
-	text-underline-offset: 3px;
-	cursor: pointer;
+	margin-block: var(--semantic-dimension-space-gap-x-small);
+	margin-inline-start: calc(
+		var(--semantic-dimension-space-padding-large) -
+		var(--semantic-dimension-space-control-padding-inline-x-small)
+	);
+}
+
+.parts .more {
+	margin-inline-start: calc(
+		var(--semantic-dimension-space-padding-medium) -
+		var(--semantic-dimension-space-control-padding-inline-x-small)
+	);
+}
+
+.note .more {
+	margin-block-end: 0;
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-control-padding-inline-x-small));
 }
 
 .dock {
 	flex: none;
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	padding: 3px 4px;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-x-small);
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
 
-.tab,
-.close {
-	min-block-size: 44px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-primary);
+.tab {
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
-	cursor: pointer;
 	touch-action: manipulation;
 }
 
-.tab {
-	padding: 0 12px;
+/* A thumb's targets, in a foot high enough to hold them. */
+@media (pointer: coarse) {
+	.dock {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+
+	.tab::after {
+		inset-block: calc((100% - var(--semantic-dimension-size-x-large)) / 2);
+	}
+
+	.close::after {
+		content: "";
+		position: absolute;
+		inset: calc((100% - var(--semantic-dimension-size-x-large)) / 2);
+	}
 }
 
-.tab[aria-pressed="true"] {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	color: var(--semantic-color-text-primary);
-}
-
-.close {
-	display: grid;
-	place-items: center;
-	inline-size: 48px;
-	margin-inline-start: auto;
-}
-
-.close:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
+/* Elanor's halo, inside: these fill the card to its edges, which cut it off. */
 .body:focus-visible,
-.count:focus-visible,
-.opener:focus-visible,
-.comment:focus-visible,
-.cancel:focus-visible,
-.add:focus-visible,
-.more:focus-visible,
-.open:focus-visible,
-.tab:focus-visible,
-.close:focus-visible {
-	outline: 2px solid var(--semantic-color-focus-ring);
-	outline-offset: -2px;
+.opener:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
 }
 
 /* The scroll bar: a wide strip to take hold of, the bar in it thin until it is held. */
 .rail {
 	position: absolute;
-	inset: 4px 0 4px auto;
+	inset-block: var(--semantic-dimension-space-gap-x-small);
+	inset-inline-end: 0;
 	z-index: 2;
-	inline-size: 32px;
+	inline-size: var(--rail);
 	cursor: grab;
 	touch-action: none;
 }
 
 .handle {
 	position: absolute;
-	inset-inline-end: 6px;
-	inline-size: 7px;
-	border-radius: 6px;
+	inset-inline-end: var(--semantic-dimension-space-control-gap-medium);
+	inline-size: var(--semantic-dimension-size-xx-small);
+	border-radius: var(--semantic-dimension-radius-full);
 	background: var(--semantic-color-text-secondary);
 	opacity: 0.7;
 }
 
 .rail[data-held] .handle {
-	inset-inline-end: 4px;
-	inline-size: 11px;
+	inset-inline-end: var(--semantic-dimension-space-control-gap-small);
+	inline-size: var(--semantic-dimension-size-icon-small);
 	background: var(--semantic-color-text-primary);
 	opacity: 1;
 }
 
 .tip {
 	position: absolute;
-	inset-inline-end: 36px;
+	inset-inline-end: calc(var(--rail) + var(--semantic-dimension-space-gap-x-small));
 	display: none;
 	max-inline-size: 230px;
-	padding: 5px 10px;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-medium);
 	overflow: hidden;
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-text-primary);
@@ -649,12 +640,6 @@ section + section > .fold > .head {
 
 .rail[data-held] .tip:not(:empty) {
 	display: block;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.card {
-		animation: none;
-	}
 }
 
 /* What another plugin draws over the message box goes while the card is there. */

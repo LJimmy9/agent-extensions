@@ -1,6 +1,7 @@
 // A comment on one row of the card: the button at its end, and the small field under it. Adding puts the comment into
 // the message box behind, which doesn't take the focus: several are collected, then sent together.
 
+import { Button, IconButton, TextArea } from "@earendil-works/elanor-react";
 import { ChatBubbleIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import {
 	createContext,
@@ -50,7 +51,8 @@ export function useComment(row: string, name: string, reference: string): { butt
 		const area = field.current;
 		if (area === null || CSS.supports("field-sizing", "content")) return;
 		area.style.height = "auto";
-		area.style.height = `${area.scrollHeight}px`;
+		// With its border, which `scrollHeight` leaves out.
+		area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
 	}, [words, open]);
 	const write = (next: string) => {
 		setWords(next);
@@ -81,11 +83,13 @@ export function useComment(row: string, name: string, reference: string): { butt
 	};
 	return {
 		button: (
-			<button
+			<IconButton
 				aria-expanded={open}
 				aria-label={t(done ? "commentAgain" : "comment", name)}
 				className={styles.comment}
 				data-done={done ? "" : undefined}
+				density="default"
+				hierarchy={done ? "primary" : "tertiary"}
 				onClick={() => {
 					if (!open) {
 						pressed.current = true;
@@ -96,22 +100,19 @@ export function useComment(row: string, name: string, reference: string): { butt
 				// Keeps the focus in the field, which closes without it.
 				onMouseDown={(event) => event.preventDefault()}
 				ref={button}
-				type="button"
 			>
-				<span>
-					<ChatBubbleIcon />
-				</span>
-			</button>
+				<ChatBubbleIcon />
+			</IconButton>
 		),
 		box: open ? (
 			<div className={styles.box} data-review-comment="">
-				<textarea
+				<TextArea
 					aria-label={t("comment", name)}
 					onBlur={(event) => {
 						// Left empty it goes; not where only the window lost the focus.
 						if (words.trim() === "" && document.activeElement !== event.currentTarget) setOpen(false);
 					}}
-					onChange={(event) => write(event.target.value)}
+					onValueChange={(next: string) => write(next)}
 					onKeyDown={keys}
 					placeholder={t("commentHere")}
 					ref={field}
@@ -120,12 +121,12 @@ export function useComment(row: string, name: string, reference: string): { butt
 				/>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: keeps the focus in the field, as above. */}
 				<div onMouseDown={(event) => event.preventDefault()}>
-					<button className={styles.cancel} onClick={close} type="button">
+					<Button className={styles.quiet} density="compact" hierarchy="tertiary" onClick={close}>
 						{t("cancel")}
-					</button>
-					<button className={styles.add} disabled={words.trim() === ""} onClick={send} type="button">
+					</Button>
+					<Button className={styles.add} density="compact" disabled={words.trim() === ""} onClick={send}>
 						{t("add")}
-					</button>
+					</Button>
 				</div>
 			</div>
 		) : null,

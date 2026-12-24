@@ -1,8 +1,10 @@
 // The review card: over the message box, all of a turn's diffs in one scroll, or its tool calls. What a thumb needs is
 // at its foot: the two tabs and Close. Each file and call has a comment button (`comment-box.tsx`).
 
+import { Button, IconButton, SegmentedControl } from "@earendil-works/elanor-react";
 import {
 	BuildIcon,
+	ChevronRightIcon,
 	CloseIcon,
 	CodeIcon,
 	CodeText,
@@ -12,6 +14,7 @@ import {
 	DraftIcon,
 	DrawIcon,
 	EditIcon,
+	ExpandMoreIcon,
 	type Held,
 	ImageIcon,
 	MenuBookIcon,
@@ -125,20 +128,23 @@ export function ReviewCard(props: {
 				<ScrollRail body={body} />
 			</div>
 			<div className={styles.dock}>
-				{tabs.map(([name, label]) => (
-					<button
-						aria-pressed={tab === name}
-						className={styles.tab}
-						key={name}
-						onClick={() => onTab(name)}
-						type="button"
-					>
-						{label}
-					</button>
-				))}
-				<button aria-label={t("close")} className={styles.close} onClick={onClose} type="button">
+				<SegmentedControl.Root<Tab>
+					aria-label={t("shown")}
+					density="compact"
+					onValueChange={([next]) => {
+						if (next !== undefined) onTab(next);
+					}}
+					value={[tab]}
+				>
+					{tabs.map(([name, label]) => (
+						<SegmentedControl.Item className={styles.tab} key={name} value={name}>
+							{label}
+						</SegmentedControl.Item>
+					))}
+				</SegmentedControl.Root>
+				<IconButton aria-label={t("close")} className={styles.close} density="default" onClick={onClose}>
 					<CloseIcon />
-				</button>
+				</IconButton>
 			</div>
 		</div>
 	);
@@ -242,9 +248,7 @@ function Loaded<T>(props: {
 		return (
 			<div className={styles.note}>
 				<p>{t("loadFailed")}</p>
-				<button className={styles.more} onClick={() => setTries(tries + 1)} type="button">
-					{t("retry")}
-				</button>
+				<More onPress={() => setTries(tries + 1)}>{t("retry")}</More>
 			</div>
 		);
 	return loaded.value.length === 0 ? <p className={styles.note}>{t("nothing")}</p> : props.children(loaded.value);
@@ -313,11 +317,7 @@ function FileBody({ file, open }: { readonly file: ChangedFile; readonly open: b
 	return (
 		<>
 			{open ? <Preview file={file} look={look} /> : null}
-			{text && !asText ? (
-				<button className={styles.more} onClick={() => setAsText(true)} type="button">
-					{t("showText")}
-				</button>
-			) : null}
+			{text && !asText ? <More onPress={() => setAsText(true)}>{t("showText")}</More> : null}
 			{asText ? <FileDiff file={file} /> : null}
 		</>
 	);
@@ -448,6 +448,9 @@ function Fold(props: {
 						}}
 						type="button"
 					>
+						<span aria-hidden="true" className={styles.chevron}>
+							{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+						</span>
 						{head}
 					</button>
 					{comment?.button}
@@ -540,12 +543,17 @@ function Text({ text, language }: { readonly text: string; readonly language?: s
 			<pre className={styles.text} data-selectable="">
 				<CodeText code={whole ? text : lines.slice(0, TEXT_LINES).join("\n")} language={language} />
 			</pre>
-			{whole ? null : (
-				<button className={styles.more} onClick={() => setAll(true)} type="button">
-					{t("showLines", lines.length)}
-				</button>
-			)}
+			{whole ? null : <More onPress={() => setAll(true)}>{t("showLines", lines.length)}</More>}
 		</div>
+	);
+}
+
+/** A press for more of what stands above it. */
+function More({ onPress, children }: { readonly onPress: () => void; readonly children: ReactNode }) {
+	return (
+		<Button className={`${styles.quiet} ${styles.more}`} density="compact" hierarchy="tertiary" onClick={onPress}>
+			{children}
+		</Button>
 	);
 }
 
