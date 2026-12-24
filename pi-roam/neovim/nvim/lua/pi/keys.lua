@@ -39,7 +39,8 @@ function M.setup()
 
     section("Editing")
     key("x", "p", "P", "Paste, keep the copy")
-    key("n", "gl", "Q", "Add or remove a cursor")
+    -- "2q=" keeps the search from moving the cursors already there, "*N" goes to the start of this word
+    key("n", "gl", "<Cmd>execute 'normal! 2q=*N' .. repeat('1Qn', v:count1)<CR>", "Cursor here, next match")
     key("x", "gl", "Q", "A cursor on every line")
     key("n", "gL", "zq*", "Cursors on this word")
     key("x", "gL", "zq*", "Cursors on the selection")

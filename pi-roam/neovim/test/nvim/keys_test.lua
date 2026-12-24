@@ -15,6 +15,10 @@ local function try(e, key, typed)
     e:type(typed or (key:gsub("<leader>", "<Space>")))
 end
 
+local function cursors(e)
+    return e:lua("return #vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('nvim.multicursor'), 0, -1, {})")
+end
+
 local function many(count, text)
     local lines = {}
     for n = 1, count do
@@ -76,6 +80,11 @@ t.test("keys: every one does what it says", function()
     try(e, "gl")
     e:type("Ix<Esc>")
     t.equal(e:lines(), { "xaa", "xbb", "cc" }, "a cursor on every selected line")
+    e:type("<C-l>")
+
+    with(e, { "aa", "aa" })
+    try(e, "gl")
+    t.equal({ cursors(e), e:cursor() }, { 1, { 2, 0 } }, "a cursor here, on to the next match")
     e:type("<C-l>")
 
     for _, key in ipairs({ "-", "<leader>er" }) do
@@ -163,6 +172,41 @@ t.test("keys: every one does what it says", function()
         assert(tried[each.key], each.key .. " was not tried")
         assert(each.desc ~= "", each.key .. " says what it does")
     end
+end)
+
+t.test("keys: a cursor at the next match", function()
+    local e = t.start()
+    local lines = { "foo a foo", "foobar foo", "foo", "", "solo" }
+    local function after(keys, cursor)
+        e:type("<Esc><C-l>2q=")
+        with(e, lines, cursor)
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        return e:lines()
+    end
+    local function first(...)
+        return vim.list_extend({ ... }, lines, select("#", ...) + 1)
+    end
+    t.equal(after("gl ciwX<Esc>"), first("X a X"))
+    t.equal(after("gl gl ciwX<Esc>"), first("X a X", "foobar X"), "whole words only")
+    e:type("u")
+    t.equal(e:lines(), lines, "one undo for all")
+    t.equal(after("gl gl gl ciwX<Esc>"), first("X a X", "foobar X", "X"))
+    t.equal(after("gl gl gl gl gl gl ciwlong<Esc>"), first("long a long", "foobar long", "long"), "around the end, each once")
+    t.equal(after("gl iX<Esc>", { 1, 2 }), first("Xfoo a Xfoo"), "from inside the word, at its start")
+    t.equal(after("3gl ciwX<Esc>"), first("X a X", "foobar X", "X"), "a count adds so many")
+    t.equal(after("gl gl ciwX<Esc>", { 5, 1 }), first("foo a foo", "foobar foo", "foo", "", "X"), "the only match")
+    t.equal(after("gl gl IX<Esc>", { 1, 6 }), { "Xfoo a foo", "Xfoobar foo", "Xfoo", "", "solo" })
+    t.equal(after("gl gl AX<Esc>", { 1, 6 }), { "foo a fooX", "foobar fooX", "fooX", "", "solo" })
+    t.equal(after("gl gl dd", { 1, 6 }), { "", "solo" })
+    e:type("u")
+    t.equal(e:lines(), lines)
+    t.equal(after("Vj gl gl gl ciwX<Esc>", { 2, 0 }), first("X a X", "X foo", "X"), "the cursors of a selection stay where they are")
+    t.equal(after("gL 1q= gl ciwX<Esc>"), first("X a X", "foobar X", "X"), "also when they follow")
+    t.equal(after("gl gl <C-l> ciwX<Esc>"), first("foo a foo", "foobar X"), "<C-l> takes them away")
+    after("gl", { 4, 0 })
+    t.equal(cursors(e), 0, "no word, no cursor")
 end)
 
 t.test("keys: Cmd in every mode", function()

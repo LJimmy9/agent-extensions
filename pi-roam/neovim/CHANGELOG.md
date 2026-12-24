@@ -8,6 +8,7 @@
 
 ### Changed
 
+- `gl` leaves a cursor on this word and goes to its next match, so pressing it again adds the next one. `Q` adds or removes a single cursor, which `gl` did before.
 - The first `]q` after a run opens the run's first place. In other lists `]q` does what it did.
 - The phone's row of keys is made of Pi's own buttons, as the terminal's is: its colours, its press, and full height. "Start again" and the like are as high on a phone as Pi's.
 - The mark before a wrapped line is `›`, which Pi's code font has.
