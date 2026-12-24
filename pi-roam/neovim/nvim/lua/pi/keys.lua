@@ -49,8 +49,8 @@ function M.setup()
     key("nx", "k", "v:count == 0 ? 'gk' : 'k'", "Up a screen line", { expr = true })
     key("n", "<C-d>", "<C-d>zz", "Half a page down")
     key("n", "<C-u>", "<C-u>zz", "Half a page up")
-    key("nx", "M", "*", "Search this word", { remap = true })
-    key("nx", "m", "%", "Matching bracket", { remap = true }) -- remove this line to have m set marks again
+    key("nxo", "M", "*", "Next match of this word", { remap = true })
+    key("nxo", "m", call("pi.pairs", "go"), "Other bracket or quote") -- remove this line to have m set marks again
 
     section("Editing")
     key("x", "p", "P", "Paste, keep the copy")

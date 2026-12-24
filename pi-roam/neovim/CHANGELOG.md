@@ -14,6 +14,8 @@
 - The first `]q` after a run opens the run's first place. In other lists `]q` does what it did.
 - The phone's row of keys is made of Pi's own buttons, as the terminal's is: its colours, its press, and full height. "Start again" and the like are as high on a phone as Pi's.
 - The mark before a wrapped line is `›`, which Pi's code font has.
+- `m` also goes between quotes: `"`, `'`, `` ` ``, “ ” and ‘ ’, in the cursor's line. Brackets, words such as `if` and `end`, and counts work as before.
+- `m` and `M` also work after `d`, `c` and `y`: `dm` on a quote deletes the string with its quotes. Where `m` finds no partner, nothing is deleted.
 - The picture fades with Pi's own timing and strength while the connection is lost.
 
 ### Security
