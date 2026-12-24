@@ -1,0 +1,8 @@
+/* Last in the row above the message box, over the transcript. */
+.place {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	order: 1;
+	background: var(--semantic-color-background-canvas);
+}

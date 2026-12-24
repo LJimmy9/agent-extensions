@@ -6,6 +6,7 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | --- | --- | --- |
 | [autocompact](autocompact/README.md) | Summarizes a conversation's older messages at about 200,000 tokens, also on models that take far more | |
 | [clear](clear/README.md) | `/clear` in the message box: the agent starts fresh, the session stays | |
+| [container](container/README.md) | A button that puts a chat in a Podman container of its own, deleted with the chat | Pi Roam 1.11, Linux with Podman |
 | [model-viewer](model-viewer/README.md) | Shows 3D models (GLB, glTF, STL, OBJ, PLY, USDZ) in the File pane | Pi Roam 1.11 |
 | [neovim](neovim/README.md) | A real Neovim in a pane beside the chat | Neovim 0.13 or newer, macOS or Linux |
 | [quote-selection](quote-selection/README.md) | Select words in the chat or the Changes pane and quote them into your message | |

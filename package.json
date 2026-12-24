@@ -6,6 +6,7 @@
 	"workspaces": [
 		"pi-roam/autocompact",
 		"pi-roam/clear",
+		"pi-roam/container",
 		"pi-roam/model-viewer",
 		"pi-roam/neovim",
 		"pi-roam/quote-selection",
@@ -18,6 +19,7 @@
 		"plugins": [
 			"pi-roam/autocompact",
 			"pi-roam/clear",
+			"pi-roam/container",
 			"pi-roam/model-viewer",
 			"pi-roam/neovim",
 			"pi-roam/quote-selection",
