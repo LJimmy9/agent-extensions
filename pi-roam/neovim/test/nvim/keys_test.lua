@@ -175,6 +175,220 @@ t.test("keys: every one does what it says", function()
     end
 end)
 
+t.test("keys: m goes between brackets and between quotes", function()
+    local e = t.start()
+    -- From `from` to `to` (columns from 0) and back with a second m
+    local function goes(line, from, to, back, filetype)
+        with(e, type(line) == "table" and line or { line }, type(from) == "table" and from or { 1, from })
+        e:lua("vim.bo.filetype = ...", filetype or "")
+        local what = vim.inspect(line) .. " from " .. vim.inspect(from)
+        e:type("m")
+        t.equal(e:cursor(), type(to) == "table" and to or { 1, to }, what)
+        if back then
+            e:type("m")
+            t.equal(e:cursor(), type(back) == "table" and back or { 1, back }, what .. ", and back")
+        end
+    end
+    -- The quotes themselves
+    for _, quote in ipairs({ '"', "'", "`" }) do
+        goes(("x = %sabc%s y"):format(quote, quote), 4, 8, 4)
+        goes(("x = %sabc%s y"):format(quote, quote), 8, 4, 8)
+        goes(("x = %s%s y"):format(quote, quote), 4, 5, 4)
+    end
+    goes("x “abc” y", 2, 8, 2)
+    goes("x ‘abc’ y", 8, 2, 8)
+    goes("“a “b” c”", 0, 14, 0)
+    goes("“a “b” c”", 5, 9, 5)
+    goes("“don’t”", 0, 10, 0)
+    goes("‘don’t’", 0, 10, 0)
+    -- Elsewhere: the first end at the cursor or after it
+    goes('x = "abc" y', 0, 8, 4)
+    goes('x = "abc" y', 6, 4, 8)
+    goes('f("a", "b")', 0, 10, 1)
+    goes('f("a", "b")', 2, 4, 2)
+    goes('f("a", "b")', 5, 9, 7)
+    goes('"a" + "b"', 4, 8, 6)
+    goes('x = "a (b) c"', 0, 12, 4)
+    goes('x = "a (b) c"', 5, 9, 7)
+    goes('x = "a (b) c"', 10, 4, 12)
+    goes([[sh -c "echo 'hi' x"]], 6, 18, 6)
+    goes([[sh -c "echo 'hi' x"]], 7, 15, 12)
+    -- What is no end of a string
+    goes([[x = "a \" b" "c"]], 4, 11, 4)
+    goes([[x = "a \\" "c"]], 4, 9, 4)
+    goes([[x = "a \" b"]], 8, 4, 11)
+    goes("it's 'one' don't", 0, 9, 5)
+    goes("'it's' don't", 0, 5, 0)
+    goes("l'été d'un 'an'", 0, 16, 13)
+    goes("the dogs' (bowl)", 0, 15, 10)
+    goes("f'one' rb'two'", 1, 5, 1)
+    goes("'\"' (\"a\")", 0, 2, 0)
+    goes("'\"' (\"a\")", 5, 7, 5)
+    goes("fn f<'a>(x: &'a str, c: 'b')", 0, 7, 4, "rust")
+    goes("fn f<'a>(x: &'a str, c: 'b')", 8, 27, 8, "rust")
+    goes("fn f<'a>(x: &'a str, c: 'b')", 20, 26, 24, "rust")
+    goes('say 5" (abc)', 0, 11, 7)
+    goes('say 5" (abc)', 5, 11, 7)
+    goes('say 5" abc', 0, 0)
+    goes("plain", 2, 2)
+    -- Three of them; a string over more lines is left to %
+    goes('x = """a "b" c""" y', 4, 16, 4)
+    goes('x = """a "b" c""" y', 14, 4, 16)
+    goes('x = """a "b" c""" y', 7, 11, 9)
+    goes({ '"""One', 'two (a)"""' }, 0, 0)
+    goes({ "`one", "two (a)`" }, { 2, 0 }, { 2, 6 }, { 2, 4 })
+    -- And all that % does
+    goes({ "f(a, {", "  b[1]", "})" }, 0, { 3, 1 }, { 1, 1 })
+    goes({ 'if x == "a" then', '  y("b")', "end" }, 0, { 3, 0 }, 0, "lua")
+    goes({ 'if x == "a" then', '  y("b")', "end" }, 1, { 3, 0 }, 0, "lua")
+    goes({ 'if x == "a" then', '  y("b")', "end" }, 2, 10, 8, "lua")
+    goes({ 'x = "what if a" end' }, 6, 4, 14, "lua")
+    goes({ '#if A == "a"', "x", "#endif" }, 0, { 3, 0 }, 0, "c")
+    goes({ '/* "a"', "*/" }, 0, { 2, 0 }, 0, "c")
+    goes({ '<b id="x">', "y", "</b>" }, 1, { 3, 1 }, 1, "html")
+    goes({ '<b id="x">', "y", "</b>" }, 0, 9, 0, "html")
+    goes({ '<b id="x">', "y", "</b>" }, 6, 8, 6, "html")
+    goes({ '<b id="x">', "y", "</b>" }, 4, 8, 6, "html")
+    with(e, many(200))
+    e:type("50m")
+    t.equal(e:cursor()[1], 100, "a count is a percentage")
+    with(e, { 'x = "abc"', "", "" }, { 1, 1 })
+    e:type("mjj<C-o>")
+    t.equal(e:cursor(), { 1, 1 }, "<C-o> goes back to where m was pressed")
+
+    -- Selections
+    local function leaves(line, cursor, keys, wanted, filetype)
+        with(e, type(line) == "table" and line or { line }, cursor)
+        e:lua("vim.bo.filetype = ...", filetype or "")
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        t.equal(e:lines(), type(wanted) == "table" and wanted or { wanted }, vim.inspect(line) .. " " .. keys)
+        t.equal(e:mode(), "n")
+    end
+    for _, how in ipairs({ "d%s", "v%sd" }) do
+        local keys = how:format("m")
+        leaves('x = "abc" y', { 1, 4 }, keys, "x =  y")
+        leaves('x = "abc" y', { 1, 8 }, keys, "x =  y")
+        leaves('x = "abc" y', { 1, 6 }, keys, 'x = c" y')
+        leaves('x = "abc" y', { 1, 2 }, keys, "x  y")
+        leaves("x “abc” y", { 1, 2 }, keys, "x  y")
+        leaves("x “abc” y", { 1, 8 }, keys, "x  y")
+        leaves("f(a, (b)) c", { 1, 1 }, keys, "f c")
+        leaves("f(a, (b)) c", { 1, 8 }, keys, "f c")
+        leaves({ "f({", "})", "c" }, { 1, 1 }, keys, { "f", "c" })
+    end
+    leaves('x = "abc" y', { 1, 4 }, "cmz<Esc>", "x = z y")
+    leaves('x = "abc" y', { 1, 4 }, "ym P", 'x = "abc""abc" y')
+    leaves({ 'if a == "b" then', "end z" }, { 1, 0 }, "dm", " z", "lua")
+    leaves("plain", { 1, 2 }, "dm", "plain")
+    leaves("a (b", { 1, 0 }, "dm", "a (b")
+    leaves(many(10), { 1, 0 }, "50dm", vim.list_slice(many(10), 5)) -- as 50d%, with matchit
+    -- Again: a dot, a macro, more cursors, each at its own place
+    leaves({ 'a "b"', 'c d "efg" h' }, { 1, 2 }, "dm j0 .", { "a ", " h" })
+    leaves({ 'a "b"', "c (d) e" }, { 1, 2 }, "cmX<Esc> j0 .", { "a X", "X e" })
+    leaves({ 'a "b"', "c 'def' e", "(f)" }, { 1, 0 }, "qqmx0jq 2@q", { 'a "b', "c 'def e", "(f" })
+    local rows = { 'foo "a" z', 'foo "(bcd)" z', 'foo ("efgh") z' }
+    leaves(rows, { 1, 0 }, "gL 1q= wdm", { "foo  z", "foo  z", "foo  z" })
+    leaves(rows, { 1, 0 }, "gL 1q= wvmd", { "foo  z", "foo  z", "foo  z" })
+    leaves(rows, { 1, 0 }, "gL cmX<Esc>", { "X z", "X z", "X z" })
+    leaves(rows, { 1, 0 }, "gL 1q= m x", { 'foo "a z', 'foo "(bcd) z', 'foo ("efgh" z' })
+    leaves(rows, { 1, 0 }, "gL 1q= mm x", { 'foo a" z', 'foo (bcd)" z', 'foo "efgh") z' })
+    leaves(rows, { 1, 0 }, "gl dm", { " z", " z", rows[3] })
+    e:type("<Esc><C-l>2q=")
+
+    -- A line as long as a file
+    with(e, { "" })
+    local part = 200000 * e:lua([[
+        local part = '"a" + it\'s "b" ( '
+        vim.api.nvim_buf_set_lines(0, 0, -1, false, { part:rep(200000) .. '"end"' })
+        vim.api.nvim_win_set_cursor(0, { 1, #part * 200000 })
+        return #part
+    ]])
+    local before = vim.uv.hrtime()
+    e:type("m")
+    t.equal(e:cursor()[2], part + 4)
+    t.note(("%.0f ms in a line of 4 MB"):format((vim.uv.hrtime() - before) / 1e6))
+end)
+
+t.test("keys: M goes on from match to match", function()
+    local e = t.start()
+    local lines = { "foo a", "foobar foo", "foo", "a-b", "x a-b foo" }
+    local function after(keys, cursor)
+        with(e, lines, cursor)
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        return e:cursor()
+    end
+    t.equal(after("M"), { 2, 7 }, "whole words")
+    t.equal(after("MM"), { 3, 0 })
+    t.equal(after("MMMM"), { 1, 0 }, "around the end")
+    t.equal(after("3M"), { 5, 6 }, "a count")
+    t.equal(after("Mnn"), { 5, 6 }, "n goes on")
+    t.equal(after("MMN"), { 2, 7 }, "N goes back")
+    t.equal(after("vllMn", { 4, 0 }), { 4, 0 }, "a selection, once around")
+    after("dM")
+    t.equal(e:lines()[1], "foo", "as d*")
+    after("cMX<Esc>")
+    t.equal(e:lines()[1], "Xfoo")
+
+    -- Capitals count
+    lines = { "Foo foo FOO foo", "Bar x.y X.y", "foo bar x.y" }
+    local function left(keys, cursor)
+        after(keys, cursor)
+        return e:lines()
+    end
+    t.equal(after("M", { 1, 4 }), { 1, 12 })
+    t.equal(after("MM", { 1, 6 }), { 3, 0 }, "from inside the word")
+    t.equal(after("3M", { 1, 4 }), { 1, 4 }, "a count, around the end")
+    t.equal(after("Mn", { 1, 4 }), { 3, 0 })
+    t.equal(after("MnN", { 1, 4 }), { 1, 12 })
+    t.equal(after("M", { 1, 2 }), { 1, 0 }, "the only Foo")
+    t.equal(after("M", { 1, 3 }), { 1, 12 }, "between words, the next word's")
+    t.equal(after("vllM", { 2, 4 }), { 3, 8 }, "a selection")
+    t.equal(after("vlloMn", { 2, 4 }), { 2, 4 })
+    t.equal(after("Mjj<C-o>", { 1, 5 }), { 1, 5 }, "one step back")
+    for _, key in ipairs({ "*", "M" }) do
+        with(e, { "foo", "foo", "foo", "foo" })
+        e:lua("vim.cmd.clearjumps()")
+        e:type(key .. key .. key)
+        t.equal(e:lua("return #vim.fn.getjumplist()[1]"), 3, "one jump for each " .. key)
+    end
+    t.equal(after("/foo<CR>"), { 1, 4 })
+    t.equal(after("*n"), { 1, 8 }, "* takes them all")
+
+    lines = { "a FOO a b", "b A b a", "a" }
+    t.equal(left("dM"), { "a b", "b A b a", "a" })
+    t.equal(left("2dM"), { "a", "a" })
+    t.equal(left("cMX<Esc>"), { "Xa b", "b A b a", "a" })
+    t.equal(left("yMP"), { "a FOO a FOO a b", "b A b a", "a" })
+    t.equal(left("dMj0."), { "a b", "b a", "a" }, "a dot, for the word it is on")
+    -- More cursors, each at its own word
+    lines = { "foo a A a", "foo B b B", "foo c C c" }
+    t.equal(left("gL<Esc>"), lines)
+    local function each(keys)
+        e:type("<Esc><C-l>2q=")
+        with(e, lines)
+        e:type("gL")
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        e:type("<Esc><C-l>2q=")
+        return e:lines()
+    end
+    t.equal(each("1q= wM rX"), { "foo a A X", "foo B b X", "foo c C X" })
+    t.equal(each("1q= wdM"), { "foo a", "foo B", "foo c" })
+    t.equal(each("1q= wcMX<Esc>"), { "foo Xa", "foo XB", "foo Xc" })
+    t.equal(each("1q= wvM rX"), { "foo a A X", "foo B b X", "foo c C X" })
+
+    lines = { "", "x" }
+    t.equal(after("M"), { 1, 0 })
+    assert(e:shows("E348: No string under cursor") and not e:shows("traceback"))
+    t.equal(left("cMx"), { "", "x" }, "and c changes nothing")
+    t.equal(e:mode(), "n")
+end)
+
 t.test("keys: a cursor at the next match", function()
     local e = t.start()
     local lines = { "foo a foo", "foobar foo", "foo", "", "solo" }
