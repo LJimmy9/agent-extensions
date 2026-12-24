@@ -2,8 +2,9 @@
 // all styles are set on the elements, so it needs no style sheet and passes a strict content policy.
 //
 // Nothing here waits for Neovim: it may stand at a prompt and answer much later. Pictures are drawn as they come, and
-// keys go out as they are pressed. The one exception is a paste, see `#input`.
+// keys go out as they are pressed. The exceptions are a paste and a put (`p`), see `#inOrder` and `#put`.
 
+import { Clipboard } from "./clipboard.ts";
 import { Screen } from "./draw.ts";
 import { Grid } from "./grid.ts";
 import { Field, typed, withCtrl } from "./keys.ts";
@@ -113,10 +114,24 @@ return {
 const PIECE = 32 * 1024;
 /** Keys wait this long at most for a paste to be in: at a prompt Neovim answers only after them. */
 const PASTE_WAIT_MS = 1000;
+/** A `p` waits this long at most for the clipboard, then puts what Neovim has. */
+const PUT_WAIT_MS = 500;
+/** Until Neovim has taken the keys before a `p`, it is asked this often whether it waits for another one. */
+const ASK_MS = 10;
 /** While a pane is dragged to another size, Neovim gets a new one this often. */
 const RESIZE_MS = 60;
 /** The first picture waits this long at most for the page's font, so that it isn't drawn twice. */
 const FONT_WAIT_MS = 150;
+
+/** The modes in which letters are commands. */
+const COMMANDS = /^(normal|visual|operator|visual_select)$/;
+/** What may stand between the last command and the `p` of a put. */
+const BEFORE_PUT = /^(?:[1-9]\d*)?[g[\]z]?$/;
+
+/** Calls the configuration's own module, which a Neovim started without it lacks. */
+const HOST = `local name, value = ...
+local ok, host = pcall(require, "pi.host")
+if ok then return host[name](value) end`;
 
 class Mounted implements NeovimUi {
 	readonly #options: NeovimUiOptions;
@@ -150,6 +165,14 @@ class Mounted implements NeovimUi {
 	#ctrl = false;
 	#turn = { rows: 3, cols: 6 };
 	#pasting = 0;
+	readonly #clipboard = new Clipboard();
+	/** The `p` that waits for the clipboard. */
+	#putting: object | undefined;
+	/** The count or the "g" typed before a `p`, not sent yet: Neovim takes no text while it waits for the key after it. */
+	#before: { keys: string } | undefined;
+	/** Neovim was just told to leave its mode, and the picture still shows the old one. */
+	#leaving = false;
+	/** What waits for a paste or a put, in order. */
 	#held: (() => void)[] = [];
 	#holding: ReturnType<typeof setTimeout> | undefined;
 	#disposed = false;
@@ -177,7 +200,7 @@ class Mounted implements NeovimUi {
 			label: options.label,
 			takesKey: (event) => options.takesKey(event),
 			input: (keys) => this.#keys(keys),
-			text: (text) => this.#text(text),
+			text: (text, pressed) => (pressed && this.#mayPut(text)) || this.#text(text),
 			paste: (text) => this.paste(text),
 			focused: (focused) => this.#focusChanged(focused),
 			composing: (text, caret) => {
@@ -217,6 +240,7 @@ class Mounted implements NeovimUi {
 			},
 		});
 		const { signal } = this.#stop;
+		if (!options.here && !options.touch) void this.#clipboard.watch(signal);
 		socket.binaryType = "arraybuffer";
 		socket.addEventListener(
 			"message",
@@ -261,6 +285,8 @@ class Mounted implements NeovimUi {
 
 	#keys(keys: string): void {
 		const held = this.#spendCtrl() ? withCtrl(keys) : undefined;
+		if (/^<(Esc|C-\[|C-c)>$/.test(keys) || (keys === "<CR>" && this.#grid.mode.name.startsWith("cmdline")))
+			this.#leaving = true;
 		this.#inOrder(() => this.#rpc.notify("nvim_input", [held ?? keys]));
 	}
 
@@ -288,8 +314,14 @@ class Mounted implements NeovimUi {
 
 	paste(text: string): void {
 		if (text === "") return;
-		// For `p`. Only a paste may bring the clipboard: Neovim may run elsewhere, or be shared.
+		this.#sendBefore();
+		if (this.#putting !== undefined) {
+			this.#held.push(() => this.paste(text));
+			return;
+		}
+		// For `p`. Only a paste or a put may bring the clipboard: Neovim may run elsewhere, or be shared.
 		if (!this.#options.here) this.#host("clipboard", text);
+		this.#clipboard.known = text;
 		const pieces: string[] = [];
 		for (let at = 0; at < text.length; ) {
 			let end = Math.min(text.length, at + PIECE);
@@ -303,24 +335,109 @@ class Mounted implements NeovimUi {
 			const phase = pieces.length === 1 ? -1 : i === 0 ? 1 : i === pieces.length - 1 ? 3 : 2;
 			return this.#rpc.request("nvim_paste", [piece, true, phase]);
 		});
-		clearTimeout(this.#holding);
-		this.#holding = setTimeout(() => this.#release(), PASTE_WAIT_MS);
+		this.#hold(PASTE_WAIT_MS);
 		void Promise.allSettled(answers).then(() => {
 			this.#pasting--;
-			if (this.#pasting === 0) this.#release();
+			if (this.#pasting === 0 && this.#putting === undefined) this.#release();
 		});
+	}
+
+	/**
+	 * A key the person pressed: whether it is a `p` or `P`, or may lead to one, and is seen to here. A `p` right behind
+	 * a paste or another put needs no clipboard of its own.
+	 */
+	#mayPut(key: string): boolean {
+		if (this.#holding !== undefined || !this.#clipboard.readable || this.#told === undefined) return false;
+		if (!COMMANDS.test(this.#grid.mode.name) && !this.#leaving) return false;
+		const keys = (this.#before?.keys ?? "") + key;
+		if (key === "p" || key === "P") {
+			this.#before = undefined;
+			void this.#put(keys);
+			return true;
+		}
+		if (!BEFORE_PUT.test(keys)) return false;
+		if (this.#before !== undefined) this.#before.keys = keys;
+		else void this.#keepBefore(keys);
+		return true;
+	}
+
+	/** Keeps the keys that may lead to a put, unless Neovim takes them for something else. */
+	async #keepBefore(keys: string): Promise<void> {
+		const before = { keys };
+		this.#before = before;
+		const waiting = () => this.#before === before;
+		const limit = setTimeout(() => waiting() && this.#sendBefore(), PUT_WAIT_MS);
+		const fits = await this.#puts(keys, waiting);
+		clearTimeout(limit);
+		if (!fits && waiting()) this.#sendBefore();
+	}
+
+	#sendBefore(): void {
+		const before = this.#before;
+		this.#before = undefined;
+		if (before !== undefined) this.#rpc.notify("nvim_input", [before.keys]);
+	}
+
+	/**
+	 * Hands Neovim the clipboard, then the `p`. This is the only place that reads it: once for a key pressed in this
+	 * page, and only when Neovim says that the key is a put and that its own text may not be the newest.
+	 */
+	async #put(keys: string): Promise<void> {
+		const put = {};
+		this.#putting = put;
+		this.#held.push(() => this.#rpc.notify("nvim_input", [keys]));
+		this.#hold(PUT_WAIT_MS);
+		const waiting = () => this.#putting === put;
+		if ((await this.#puts(keys, waiting)) && waiting() && this.#focused) {
+			const text = await this.#clipboard.read();
+			if (waiting() && text !== undefined && text !== this.#clipboard.known)
+				await this.#ask("copied", text).then(
+					() => {
+						this.#clipboard.known = text;
+					},
+					() => undefined,
+				);
+		}
+		if (waiting()) this.#release();
+	}
+
+	/** Whether Neovim would put the clipboard at these keys. While it waits for the key of an "f" it can't say: no. */
+	async #puts(keys: string, waiting: () => boolean): Promise<boolean> {
+		let answer: boolean | undefined;
+		const asked = this.#ask("puts", keys).then(
+			(puts) => {
+				answer = puts === true;
+			},
+			() => {
+				answer = false;
+			},
+		);
+		while (answer === undefined && waiting()) {
+			const mode = await this.#rpc.request("nvim_get_mode", []).catch(() => ({ blocking: true }));
+			if (answer === undefined && (mode as { blocking?: boolean }).blocking) return false;
+			await Promise.race([asked, new Promise((done) => setTimeout(done, ASK_MS))]);
+		}
+		return answer ?? false;
 	}
 
 	/** Neovim reads keys ahead of everything else, so one typed after a paste would land before it: it waits. */
 	#inOrder(send: () => void): void {
-		if (this.#pasting > 0 && this.#holding !== undefined) this.#held.push(send);
+		this.#sendBefore();
+		if (this.#holding !== undefined) this.#held.push(send);
 		else send();
 	}
 
+	#hold(ms: number): void {
+		clearTimeout(this.#holding);
+		this.#holding = setTimeout(() => this.#release(), ms);
+	}
+
+	/** Sends what waited, up to a paste among it. */
 	#release(): void {
 		clearTimeout(this.#holding);
 		this.#holding = undefined;
-		for (const send of this.#held.splice(0)) send();
+		this.#putting = undefined;
+		while (this.#holding === undefined && this.#held.length > 0) this.#held.shift()?.();
 	}
 
 	setColors(colors: NeovimColors): void {
@@ -364,6 +481,8 @@ class Mounted implements NeovimUi {
 		clearTimeout(this.#holding);
 		clearTimeout(this.#again);
 		this.#held = [];
+		this.#before = undefined;
+		this.#putting = undefined;
 		this.#field.element.remove();
 		this.#gauge.remove();
 		this.#composed.remove();
@@ -383,15 +502,12 @@ class Mounted implements NeovimUi {
 		root.remove();
 	}
 
-	/** Calls the configuration's own module, which a Neovim started without it lacks. */
+	#ask(name: string, value: unknown): Promise<unknown> {
+		return this.lua(HOST, name, value);
+	}
+
 	#host(name: string, value: unknown): void {
-		void this.lua(
-			`local name, value = ...
-			local ok, host = pcall(require, "pi.host")
-			if ok then host[name](value) end`,
-			name,
-			value,
-		).catch(
+		void this.#ask(name, value).catch(
 			(error: Error) =>
 				this.#disposed || this.#told === undefined || console.warn(`Neovim, ${name}: ${error.message}`),
 		);
@@ -495,7 +611,8 @@ class Mounted implements NeovimUi {
 				return;
 			}
 			const { name } = this.#grid.mode;
-			this.#field.commands(/^(normal|visual|operator|visual_select)$/.test(name));
+			this.#leaving = false;
+			this.#field.commands(COMMANDS.test(name));
 			// The first picture at once; after it, one a frame however many come.
 			if (this.#ready) this.#drawSoon();
 			else this.#draw();
@@ -581,7 +698,10 @@ class Mounted implements NeovimUi {
 		if (this.#told !== undefined) this.#rpc.notify("nvim_ui_set_focus", [focused]);
 		if (focused) {
 			void this.#greeted?.then((channel) => channel !== undefined && this.#focused && this.#host("focus", channel));
-		} else this.holdCtrl(false);
+		} else {
+			this.holdCtrl(false);
+			this.#sendBefore();
+		}
 		this.#options.onEvent({ kind: "focus", focused });
 	}
 
@@ -626,6 +746,7 @@ class Mounted implements NeovimUi {
 	async #copy(text: string): Promise<void> {
 		try {
 			await navigator.clipboard.writeText(text);
+			this.#clipboard.known = text;
 			return;
 		} catch {
 			// Refused, or a page without https, which has no `navigator.clipboard` at all.
@@ -643,6 +764,7 @@ class Mounted implements NeovimUi {
 		field.ownerDocument.addEventListener("copy", onCopy, { capture: true });
 		const done = document.execCommand("copy");
 		field.ownerDocument.removeEventListener("copy", onCopy, { capture: true });
-		if (!copied || !done) this.#options.onEvent({ kind: "copy-blocked", text });
+		if (copied && done) this.#clipboard.known = text;
+		else this.#options.onEvent({ kind: "copy-blocked", text });
 	}
 }

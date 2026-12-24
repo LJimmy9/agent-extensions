@@ -5,6 +5,7 @@
 - `:Compile` runs a command while you edit, shows its output below, and puts the errors into the quickfix list as they come. `:Recompile` runs it again, `:CompileStop` stops it; the keys are under `<leader>r`. It runs in the current folder, so `:cd`, `:tcd` and `:lcd` choose where; `:Recompile` stays where the last run was. The project's changed files are saved first, and those of the folder it runs in; if one can't be, nothing runs.
 - Agents can read what the last `:Compile` came to in the Neovim of their folder: command, result, errors and output. They can't start or stop one. "Read the output of :Compile" in the settings turns it off.
 - Sessions that work in a container or on an SSH host: Neovim runs on that machine and opens its files. It needs Neovim 0.13 or newer there.
+- `p` and `P` put what you last copied anywhere, also when Neovim runs in a container, on an SSH host, or Pi is opened from another device. The browser reads your clipboard only when you press the key, at most once for each press, and asks you the first time. In Chrome, Edge and other browsers made of Chromium; elsewhere, and when you refuse, `p` gives what was last yanked, deleted or pasted in Neovim, and the paste shortcut works as before.
 - Esc in normal mode goes back to one cursor when there are more. Without more cursors it does what it did.
 
 ### Changed
@@ -17,7 +18,7 @@
 
 ### Security
 
-- Neovim no longer gets your clipboard without a paste. Before, when Pi wasn't opened on the device itself and the browser already allowed reading the clipboard, going into the pane handed its text to Neovim, also in a container, on an SSH host, or in a Neovim that others share. Now use the paste shortcut for text copied outside Neovim; `p` gives what was last yanked, deleted or pasted in it.
+- Neovim no longer gets your clipboard just because you go into the pane. Before, when Pi wasn't opened on the device itself and the browser already allowed reading the clipboard, going into the pane handed its text to Neovim, also in a container, on an SSH host, or in a Neovim that others share. Now it gets the clipboard only when you paste or press `p`.
 
 ## [0.1.2]
 

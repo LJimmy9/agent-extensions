@@ -348,6 +348,8 @@ export interface PageOptions {
 	readonly touch?: boolean;
 	/** Options of `mountNeovim` that can be written as JSON. */
 	readonly mount?: Record<string, unknown>;
+	/** What the browser says to reading the clipboard; without it, what this browser says itself. */
+	readonly permission?: PermissionState | "unknown";
 	/** Leave the UI unmounted. */
 	readonly bare?: boolean;
 }
@@ -369,14 +371,31 @@ export async function openPage(browser: Loose, url: string, options: PageOptions
 			/error|warning/.test(message.type()) && !/404/.test(message.text()) && console.error("page:", message.text()),
 	);
 	// The clipboard is a variable: a test never reads or writes the person's.
-	await page.addInitScript(() => {
-		const clip = { text: "", refuse: false, old: true };
+	await page.addInitScript((permission: PermissionState | "unknown" | undefined) => {
+		const clip = { text: "", refuse: false, old: true, reads: 0, slow: 0, status: undefined as unknown };
 		Object.assign(window, { clip });
 		const writeText = async (text: string) => {
 			if (clip.refuse) throw new DOMException("refused", "NotAllowedError");
 			clip.text = text;
 		};
-		Object.defineProperty(navigator, "clipboard", { value: { writeText, readText: async () => clip.text } });
+		// Like the browser's: an open question is an answer that doesn't come, and so is a `slow` of -1.
+		const readText = async () => {
+			clip.reads++;
+			const { state } = (clip.status as { state?: string } | undefined) ?? {};
+			if (state === "denied") throw new DOMException("denied", "NotAllowedError");
+			if (state === "prompt" || clip.slow < 0) await new Promise(() => undefined);
+			if (clip.slow > 0) await new Promise((done) => setTimeout(done, clip.slow));
+			return clip.text;
+		};
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText, readText } });
+		if (permission !== undefined) {
+			clip.status = Object.assign(new EventTarget(), { state: permission });
+			const query = async () => {
+				if (permission === "unknown") throw new TypeError("clipboard-read");
+				return clip.status;
+			};
+			Object.defineProperty(navigator, "permissions", { value: { query } });
+		}
 		document.execCommand = (command: string) => {
 			if (command !== "copy" || !clip.old) return false;
 			const event = new ClipboardEvent("copy", {
@@ -388,7 +407,7 @@ export async function openPage(browser: Loose, url: string, options: PageOptions
 			clip.text = event.clipboardData?.getData("text/plain") ?? "";
 			return true;
 		};
-	});
+	}, options.permission);
 	await page.goto(url);
 	await page.waitForFunction(() => (window as Loose).loaded);
 	if (options.size === undefined) {

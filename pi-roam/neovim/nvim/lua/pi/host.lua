@@ -123,6 +123,7 @@ function M.attach(page)
             require("pi.files").redraw()
         end
     end
+    require("pi.clipboard").entered()
     M.theme(page.colors)
     send_state(channel)
     require("pi.disk").awake()
@@ -133,6 +134,7 @@ function M.focus(channel)
     if pages[channel] and channel ~= current then
         choose(channel)
     end
+    require("pi.clipboard").entered()
     return true
 end
 
@@ -151,6 +153,15 @@ end
 
 function M.clipboard(text)
     require("pi.clipboard").set(text)
+    return true
+end
+
+function M.puts(keys)
+    return require("pi.clipboard").puts(keys)
+end
+
+function M.copied(text)
+    require("pi.clipboard").copied(text)
     return true
 end
 
