@@ -126,8 +126,8 @@ export interface FieldHost {
 	takesKey(event: KeyboardEvent): boolean;
 	/** Sends `nvim_input` notation. */
 	input(keys: string): void;
-	/** Sends characters a person typed. */
-	text(text: string): void;
+	/** Sends characters a person typed. `pressed`: just now, with a key that isn't held down since. */
+	text(text: string, pressed: boolean): void;
 	paste(text: string): void;
 	focused(focused: boolean): void;
 	/** What an input method has so far (`""`: nothing), and how much of it stands before its cursor. */
@@ -266,7 +266,7 @@ export class Field {
 		const key = keyOf(event, mac);
 		if (key.kind === "leave" || this.#composing || (key.kind === "text" && touch)) return;
 		event.preventDefault();
-		if (key.kind === "text") this.#host.text(key.text);
+		if (key.kind === "text") this.#host.text(key.text, event.isTrusted && !event.repeat);
 		else this.#host.input(key.keys);
 		this.reset();
 	}
@@ -298,7 +298,7 @@ export class Field {
 		if (this.#host.touch) added = added.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
 		this.#sent = value;
 		if (before.length > same) this.#host.input("<BS>".repeat(before.length - same));
-		if (added !== "") this.#host.text(added);
+		if (added !== "") this.#host.text(added, false);
 		if (this.#composing) return;
 		if (!this.#host.touch || value.length > FIELD_MAX || !value.startsWith(this.#rest)) this.reset();
 	}

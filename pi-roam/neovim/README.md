@@ -45,7 +45,25 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 
 Pi's shortcuts win over Neovim's, so Cmd+K or Cmd+1 work from inside. Esc, Tab and Ctrl keys go to Neovim.
 
-**Copy and paste:** when you open Pi on the device it runs on and work in that device's files, `y` and `p` use its clipboard. Otherwise (Pi opened from another device, a container, an SSH host) what you yank still goes to your clipboard, but Neovim gets text you copied elsewhere only when you paste it: Cmd+V, or Ctrl+Shift+V off the Mac. `p` then gives what was last yanked, deleted or pasted in Neovim.
+**Copy and paste:** when you open Pi on the device it runs on and work in that device's files, `y` and `p` use its clipboard. Otherwise (Pi opened from another device, a container, an SSH host) what you yank goes to your clipboard, and there are two ways back:
+
+- **Paste** with Cmd+V, or Ctrl+Shift+V off the Mac. Works in every browser.
+- **`p` or `P`** puts what you copied last, in Neovim or anywhere else, in Chrome, Edge and other browsers made of Chromium. Counts, `"+p`, `"*p`, `gp`, `]p`, `zp` and the like work too.
+
+When `p` reads your clipboard:
+
+- Only when you press the key yourself, in normal or visual mode, and only once for each press. Going into the pane, clicking, a macro, a plugin, an agent or another page on the same Neovim never reads it, nor does a `p` you type as text or as in `fp`, `ip` and `"ap`.
+- Not when you deleted or yanked something since you last came into the pane: then that is the newest, and `p` puts it.
+- The text goes only to the Neovim of this pane. Whoever shares that Neovim, or can use its machine, can see it there, as with a paste. Neovim itself says whether a `p` is a put, so don't press `p` in one you don't trust.
+
+The first time, the browser asks whether Pi may see your clipboard. That `p` doesn't wait: it puts what Neovim has, and the next one after you allow it puts the clipboard. If you refuse or leave the question open, `p` doesn't ask again until you reload the page, and gives what was last yanked, deleted or pasted in Neovim. So it does in Firefox and Safari, which would want a click for every `p`, on a page without https, on a phone or tablet, and when the clipboard holds no text or doesn't answer within half a second.
+
+Good to know:
+
+- If you deleted something, left the pane and came back, Neovim can't tell whether an older text in the clipboard that it hasn't seen yet was copied before or after. It takes the clipboard; `u` and `"1p` bring a deleted line back.
+- If you copy the very same text again after deleting something, `p` takes the clipboard for unchanged and puts what you deleted. Paste instead.
+- The dot, `@q`, `:put` and Ctrl+R in insert mode use what Neovim got last and don't read the clipboard.
+- If you map `p` yourself, it reads the clipboard only when the mapping begins with a put, such as ``p`]``. One that runs a function or a command uses what Neovim has.
 
 On a phone there is a row of keys under the text. Its Ctrl holds for the next key.
 
@@ -103,7 +121,7 @@ Whoever may use a terminal on the machine: Neovim can run any program. Pi checks
 4. The socket's name comes from the folder, so a new server finds a running Neovim again without a list.
 5. `place.ts` is what 2 needs of a machine. For another one than Pi's own, `other-machine.ts` does it through Pi's daemon there, and reaches the socket through `nvim/relay.lua` in a terminal there.
 6. `attach.ts` lets a page in, and `pipe.ts` copies bytes between its WebSocket and the socket, unread.
-7. `ui/` is a Neovim screen in the page, as other Neovim apps are: it speaks MessagePack-RPC and draws the lines as text.
+7. `ui/` is a Neovim screen in the page, as other Neovim apps are: it speaks MessagePack-RPC and draws the lines as text. When you press `p` it asks `nvim/lua/pi/clipboard.lua` whether that is a put, reads the clipboard, hands it over and only then sends the `p`; keys typed meanwhile wait behind it.
 8. `colors.ts` reads the page's colours, and the theme in `nvim/` is made from them. A new look is followed at once.
 9. `editor.ts` keeps the connection. When it breaks, the last picture stays until the next one is there.
 10. `neovim-pane.tsx` draws what is around the picture: why there is none, notes, the phone's keys.
