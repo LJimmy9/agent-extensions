@@ -163,7 +163,7 @@ local function on_end(this, code, signal)
     local say = this.state == "failed" and util.error or util.say
     if this.after then
         vim.schedule(this.after)
-    else
+    elseif not output.shown_here() then -- a message would cover the same words at the output's end
         say(util.cut(this.command, 40) .. ": " .. text)
     end
 end

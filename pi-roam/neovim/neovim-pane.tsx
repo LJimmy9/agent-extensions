@@ -14,6 +14,7 @@ import {
 	useHeld,
 	useHost,
 	useMessages,
+	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { usePaneShown } from "@earendil-works/pi-roam/v1/web/layout";
@@ -257,15 +258,11 @@ function Live({
 			<Stopped onAgain={again} why={phase.why} />
 		) : phase.kind === "died" ? (
 			<State title={t("died")} what={t("diedWhat")}>
-				<Button data-neovim-again="" hierarchy="secondary" onClick={again}>
-					{t("startAgain")}
-				</Button>
+				<Again onClick={again}>{t("startAgain")}</Again>
 			</State>
 		) : phase.kind === "ended" ? (
 			<State title={t("closed")}>
-				<Button data-neovim-again="" hierarchy="secondary" onClick={again}>
-					{t("openAgain")}
-				</Button>
+				<Again onClick={again}>{t("openAgain")}</Again>
 			</State>
 		) : null;
 	return (
@@ -391,11 +388,7 @@ function Notes({ children }: { readonly children: readonly ReactNode[] }) {
 /** Why there is no Neovim, and the one thing to do about it. */
 function Stopped({ why, onAgain }: { readonly why: Refusal; readonly onAgain: () => void }) {
 	const { t } = useMessages(messages);
-	const again = (label: string) => (
-		<Button data-neovim-again="" hierarchy="secondary" onClick={onAgain}>
-			{label}
-		</Button>
-	);
+	const again = (label: string) => <Again onClick={onAgain}>{label}</Again>;
 	switch (why.kind) {
 		case "missing":
 			return (
@@ -434,6 +427,22 @@ function Stopped({ why, onAgain }: { readonly why: Refusal; readonly onAgain: ()
 				</State>
 			);
 	}
+}
+
+/** The button in place of Neovim. */
+function Again({ onClick, children }: { readonly onClick: () => void; readonly children: ReactNode }) {
+	const narrow = useNarrowViewport();
+	return (
+		<Button
+			className={styles.again}
+			data-narrow={narrow ? "" : undefined}
+			data-neovim-again=""
+			hierarchy="secondary"
+			onClick={onClick}
+		>
+			{children}
+		</Button>
+	);
 }
 
 function State(props: {

@@ -1,6 +1,7 @@
 // The keys an on-screen keyboard lacks and Neovim lives by, in one row at the pane's foot, right above that keyboard. A
 // press never takes the focus, or the keyboard would close.
 
+import { Button } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type PointerEvent, useRef } from "react";
 import { messages } from "./messages.ts";
@@ -47,11 +48,13 @@ export function KeyRow(props: {
 		repeat.current = setTimeout(again, HOLD_MS);
 	};
 	const key = ({ keys, shows, label }: RowKey) => (
-		<button
+		<Button
 			aria-label={label === undefined ? undefined : t(label)}
 			className={styles.key}
 			data-neovim-key={keys}
 			data-word={isWord(shows) ? "" : undefined}
+			density="compact"
+			hierarchy="tertiary"
 			key={keys}
 			onClick={() => onKeys(keys)}
 			onPointerCancel={release}
@@ -62,26 +65,26 @@ export function KeyRow(props: {
 			onPointerLeave={release}
 			onPointerUp={release}
 			tabIndex={-1}
-			type="button"
 		>
 			<span className={label === "space" ? styles.space : undefined}>{shows}</span>
-		</button>
+		</Button>
 	);
 	return (
 		<div aria-label={t("keys")} className={styles.keys} data-neovim-keys="" role="toolbar">
 			{BEFORE.map(key)}
-			<button
+			<Button
 				aria-pressed={ctrl}
 				className={styles.key}
 				data-neovim-key="ctrl"
 				data-word=""
+				density="compact"
+				hierarchy={ctrl ? "secondary" : "tertiary"}
 				onClick={() => onCtrl(!ctrl)}
 				onPointerDown={keepFocus}
 				tabIndex={-1}
-				type="button"
 			>
 				ctrl
-			</button>
+			</Button>
 			{AFTER.map(key)}
 		</div>
 	);

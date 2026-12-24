@@ -57,7 +57,7 @@ function M.setup()
     o.wrap = true
     o.linebreak = true
     o.breakindent = true
-    o.showbreak = "⎿ "
+    o.showbreak = "› " -- a sign that Pi's code font has
     o.list = false
     o.fillchars = "eob: ,diff: ,lastline: ,msgsep:─"
     o.display = "lastline"
