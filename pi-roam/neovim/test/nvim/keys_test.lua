@@ -234,10 +234,9 @@ t.test("keys: more cursors tell capitals apart", function()
     t.equal(e:lua("return vim.bo.follow"), true, "and they still do")
     t.equal(after("gL ciwX<Esc>", { 1, 4 }), { "foo X foo", "FOO foobar foo", "X a.b A.b", "foo" }, "Foo takes no foo")
     t.equal(after("gl gl ciwX<Esc>", { 2, 0 }), { "foo Foo foo", "X foobar foo", "Foo a.b A.b", "foo" }, "the only FOO")
-    t.equal(after("VjogL ciwX<Esc>"), { "X Foo X", "FOO foobar X", "Foo a.b A.b", "foo" }, "only in the selected lines")
-    t.equal(after("vEgL ciwX<Esc>", { 3, 4 }), { "foo Foo foo", "FOO foobar foo", "Foo a.X A.b", "foo" }, "only in the selection")
+    t.equal(after("viwgL cX<Esc>"), { "X Foo X", "FOO Xbar X", "Foo a.b A.b", "X" }, "a selection, also inside words")
 
-    for _, key in ipairs({ "gl", "gL", "VGogL" }) do
+    for _, key in ipairs({ "gl", "gL" }) do
         after(key .. " <Esc> gg0 n")
         t.equal(e:cursor(), { 1, 8 }, "n after " .. key)
         e:type("n")
@@ -255,6 +254,77 @@ t.test("keys: more cursors tell capitals apart", function()
         t.equal(cursors(e), 0, "nothing here to look for")
     end
     t.equal(e:lua("return { vim.o.ignorecase, vim.o.smartcase }"), { true, true })
+end)
+
+t.test("keys: a cursor on every place of the selected text", function()
+    local e = t.start()
+    local function after(lines, keys, cursor)
+        e:type("<Esc><Esc><C-l>2q=")
+        with(e, lines, cursor)
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        return e:lines()
+    end
+    local lines = { "foo Foo foo", "xfooy", "foo" }
+    local all = { "X Foo X", "xXy", "X" }
+    t.equal(after(lines, "viwgL cX<Esc>", { 1, 9 }), all)
+    e:type("u")
+    t.equal(e:lines(), lines, "one undo for all")
+    t.equal(after(lines, "vhhgL cX<Esc>", { 1, 2 }), all, "selected backwards")
+    t.equal(after(lines, "viw3gL cX<Esc>"), all, "a count does nothing")
+    t.equal(after(lines, "viwgL <Esc> gvcX<Esc>"), all, "gv selects them again")
+    t.equal(after(lines, "viwgL Ax<Esc>"), { "foox Foo foox", "xfooxy", "foox" })
+    t.equal(after(lines, "viwgL d"), { " Foo ", "xy", "" })
+    t.equal(after(lines, "gl jviwgL cX<Esc>"), { "foo Foo foo", "X", "foo" }, "cursors from before go")
+    t.equal(after(lines, "1q= viwgL cX<Esc>"), all, "while cursors follow")
+    t.equal(e:lua("return vim.bo.follow"), true, "and they still do")
+
+    after(lines, "viwgL <Esc>")
+    t.equal({ e:mode(), cursors(e) }, { "n", 4 }, "the first Esc keeps the cursors")
+    e:type("<Esc>")
+    t.equal(cursors(e), 0)
+    e:type("gQ")
+    t.equal(cursors(e), 4)
+    e:type("<C-l>")
+    t.equal(cursors(e), 0)
+    e:type("gg0n")
+    t.equal(e:cursor(), { 1, 8 })
+    e:type("n")
+    t.equal(e:cursor(), { 2, 1 })
+    e:type("N")
+    t.equal(e:cursor(), { 1, 8 })
+
+    for _, text in ipairs({ "user.name", "a/b", "\\", "*", "[", "~", "^", "$", "^a$", "\\c\\n", "é" }) do
+        t.equal(after({ text .. " " .. text, "x" .. text .. "x", "username ab c" }, "v" .. ("l"):rep(vim.fn.strchars(text) - 1) .. "gL cX<Esc>"), { "X X", "xXx", "username ab c" }, text)
+    end
+    t.equal(after({ "aaa", "aaa aaa" }, "vlgL cX<Esc>"), { "Xa", "Xa Xa" }, "no overlaps")
+    t.equal(after({ "solo", "b" }, "viwgL cX<Esc>"), { "X", "b" }, "the only one")
+
+    local block = { "foo", "bar", "x", "foo", "bar", "xfoo", "bar y" }
+    t.equal(after(block, "vjegL cX<Esc>"), { "X", "x", "X", "xX y" }, "several lines")
+    t.equal(after(block, "v$gL cX<Esc>"), { "Xbar", "x", "Xbar", "xXbar y" }, "with the line break")
+    t.equal(after(block, "VgL cX<Esc>"), { "X", "bar", "x", "X", "bar", "xfoo", "bar y" }, "whole lines")
+    t.equal(after(block, "VjgL cX<Esc>"), { "X", "x", "X", "xfoo", "bar y" })
+    t.equal(after(block, "<C-v>lgL cX<Esc>"), { "Xo", "bar", "x", "Xo", "bar", "xXo", "bar y" })
+    t.equal(after({ "a", "b", "a", "b" }, "vj$gL cX<Esc>", { 3, 0 }), { "X", "X" }, "at the end of the file")
+    t.equal(after({ "a", "", "b", "a", "", "b" }, "vjjgL cX<Esc>"), { "X", "X" }, "an empty line between")
+
+    e:lua("vim.fn.setreg('/', 'before')")
+    after(block, "<C-v>jgL")
+    assert(e:shows("A block of several lines"))
+    t.equal({ cursors(e), e:mode() }, { 0, "n" })
+    for _, keys in ipairs({ "vgL", "VgL", "vjgL" }) do
+        after({ "", "", "a" }, keys)
+        t.equal({ cursors(e), e:mode() }, { 0, "n" }, keys .. " without text")
+    end
+    t.equal(e:lua("return vim.fn.getreg('/')"), "before")
+    after({ "abab" }, "vlgL")
+    assert(e:shows("touch each other"))
+    t.equal(cursors(e), 2)
+    e:lua("vim.fn.setreg('a', 'kept') vim.fn.setreg('\"', 'kept too')")
+    after(lines, "viwgL")
+    t.equal(e:lua("return { vim.fn.getreg('a'), vim.fn.getreg('\"'), vim.o.ignorecase, vim.o.smartcase }"), { "kept", "kept too", true, true })
 end)
 
 t.test("keys: Esc goes back to one cursor", function()

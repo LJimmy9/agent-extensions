@@ -39,6 +39,37 @@ local function one_cursor()
     return ("<Cmd>call nvim_buf_clear_namespace(0, %d, 0, -1)<CR>"):format(cursors)
 end
 
+-- gL on a selection: a cursor on every place of its text in the file, with that text selected.
+local function selected_text()
+    local mode, from, to = vim.fn.mode(), vim.fn.getpos("v"), vim.fn.getpos(".")
+    local lines = vim.fn.getregion(from, to, { type = mode })
+    local problem = table.concat(lines) == "" and "There is no text in the selection"
+        or mode == "\22" and #lines > 1 and "A block of several lines is not one text to look for. Select it with v or V"
+    if problem then
+        vim.api.nvim_echo({ { problem } }, true, { err = true })
+        return "<Esc>"
+    end
+    local last = (from[2] > to[2] or from[2] == to[2] and from[3] > to[3]) and from or to
+    if mode == "v" and last[3] > #vim.fn.getline(last[2]) and last[2] < vim.fn.line("$") then
+        lines[#lines + 1] = "" -- the line break at the end is selected too
+    end
+    local text = table.concat(vim.tbl_map(function(line)
+        return (vim.fn.escape(line, "\\"):gsub("\n", "\\%%x00"))
+    end, lines), "\\n")
+    -- "\V" takes the text as it is, "\C" its capitals too. V means whole lines
+    local pattern = "\\C\\V" .. (mode == "V" and "\\^" .. text .. "\\$" or text)
+    vim.fn.setreg("/", pattern)
+    vim.fn.histadd("/", pattern)
+    vim.v.searchforward = 1
+    if mode ~= "V" and vim.fn.search("\\C\\V" .. text .. text, "nw") > 0 then
+        -- Neovim merges cursors that come together, before each has done its part
+        vim.api.nvim_echo({ { "Some of these touch each other: a change can leave some of them out", "WarningMsg" } }, true, {})
+    end
+    -- Cursors from before are on other text, which the next command would change too
+    vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
+    return "<Esc>2q=`<zqn" .. (vim.bo.follow and "1q=" or "") .. "gv"
+end
+
 function M.setup()
     M.list = {}
 
@@ -59,9 +90,8 @@ function M.setup()
     local exact = [[2q=*N:let @/ = '\\C' .. @/\<lt>CR>]]
     key("n", "gl", '<Cmd>execute "normal! ' .. exact .. [[" .. repeat('1Qn', v:count1)<CR>]], "Cursor here, next match")
     key("x", "gl", "Q", "A cursor on every line")
-    local follow = " .. (&follow ? '1q=' : '')<CR>" -- on again if it was
-    key("n", "gL", '<Cmd>execute "normal! ' .. exact .. 'zqn"' .. follow, "Cursors on this word")
-    key("x", "gL", [[<Cmd>execute "normal! \<lt>Esc>]] .. exact .. 'gvzqn"' .. follow, "Cursors in the selection")
+    key("n", "gL", '<Cmd>execute "normal! ' .. exact .. [[zqn" .. (&follow ? '1q=' : '')<CR>]], "Cursors on this word")
+    key("x", "gL", selected_text, "Cursors on this text", { expr = true })
     key("n", "<Esc>", one_cursor, "Back to one cursor", { expr = true })
 
     section("Files")
