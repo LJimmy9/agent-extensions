@@ -229,6 +229,8 @@ local function editing_window()
     return second
 end
 
+M.editing_window = editing_window
+
 function M.jump()
     local index = place_at(api.nvim_win_get_cursor(0)[1] - 1)
     if not index then
