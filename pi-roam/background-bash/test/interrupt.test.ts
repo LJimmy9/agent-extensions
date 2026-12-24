@@ -278,12 +278,12 @@ describe("a message", () => {
 
 describe("while an agent waits", () => {
 	it("another job's result ends it, a check-in doesn't", async () => {
-		process.env[TIMES[1]!] = "1,60";
+		process.env[TIMES[1]!] = "2,60";
 		w = await world();
 		const { seen, then } = kept();
 		scripts(w.h, [
 			bash({ command: "sleep 600", background: true }),
-			then(bash({ command: "sleep 4; echo OTHER", background: true })),
+			then(bash({ command: "sleep 5; echo OTHER", background: true })),
 			then(() => bash({ job: jobIn(seen[0]!.text), action: "wait" })),
 			then(() => bash({ job: jobIn(seen[0]!.text), action: "stop" })),
 			say("ok"),
@@ -291,7 +291,7 @@ describe("while an agent waits", () => {
 		const began = Date.now();
 		await w.h.ask("Go.", context);
 		assert.match(seen[2]!.text, MESSAGE);
-		assert.ok(seen[2]!.at - began > 3_900, "the other job's check-in ended no wait");
+		assert.ok(seen[2]!.at - began > 4_900, "the other job's check-in ended no wait");
 		const told = await reports();
 		// The waited for job itself sends no check-in.
 		assert.deepEqual(

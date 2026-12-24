@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "jl.background-bash",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"title": "Background bash",
-	"description": "A message to an agent interrupts its wait for a bash command or script, which goes on in the background.",
+	"description": "A message to an agent interrupts its wait for a bash command or script, which goes on in the background. After 30 seconds the agent is asked whether there is a shorter way.",
 	"icon": "terminal",
 	"requires": ["pi.harness", "pi.sessions", "pi.tools"]
 }

@@ -1,17 +1,33 @@
 # Background bash
 
-An agent waits for a long `bash` command or Code Mode script with its turn open, so Pi shows it as working, and a message to it ends the wait: the command goes on in the background as a job. It changes the `bash` and `codemode` tools of every agent of a session, subagents too, and adds no tool.
+An agent waits for a long `bash` command or Code Mode script with its turn open, so Pi shows it as working, and a message to it ends the wait: the command goes on in the background as a job. After 30 seconds it does so by itself, and the agent is asked whether there is a shorter way. It changes the `bash` and `codemode` tools of every agent of a session, subagents too, and adds no tool.
 
 ## For the agent
 
-- `bash({ command })` answers when the command ends. When a message for the agent comes in meanwhile, the command is handed back at once: the output so far, a job id, why, and what to mind while it runs. Pi then places the message, and the agent reads it in its next request. Without a message that happens after 5 minutes: `wait` (seconds) only shortens them. `background: true` hands it back at once, `timeout` still kills the command and may be longer.
-- `bash({ job, action })` controls a job of the agent's own conversation: `read`, `wait` (until the job ends, a message comes in, or 5 minutes passed; `wait` shortens it), `stop`, `checkin` (the next check-in after `wait` seconds, any number). `bash({ action: "list" })` lists them. `command` and `action` exclude each other.
-- The tool's description and every answer about a running job say: it has not passed or finished, so don't merge, report success or build on it before its result has come; don't edit files it is testing or building; with nothing else to do, wait for the job (unless it never ends, as a server) instead of ending the turn, and don't poll.
+- `bash({ command })` answers when the command ends. When a message for the agent comes in meanwhile, the command is handed back at once: the output so far, a job id, why, and what to mind while it runs. Pi then places the message, and the agent reads it in its next request. Without a message that happens after 30 seconds, with a question (below). `wait` (seconds) shortens that. `background: true` hands it back at once, `timeout` still kills the command and may be longer.
+- `bash({ job, action })` controls a job of the agent's own conversation: `read`, `wait` (until the job ends, a message comes in, or the time is up), `stop`, `checkin` (the next check-in after `wait` seconds, any number). `bash({ action: "list" })` lists them. `command` and `action` exclude each other.
+- The tool's description and every answer about a running job say: it has not passed or finished, so don't merge, report success or build on it before its result has come; don't edit files it is testing or building; with nothing else to do, wait for the job (unless it never ends, as a server) instead of ending the turn. The answers say it in full once per job, then in a few words.
 - A handed-back job's result comes as one message, which wakes an idle agent. No message comes for a result a `wait` got or for a job that was stopped. Check-ins come 2, 5 and 15 minutes after the start, then every 15 minutes, but none while the agent waits for the job.
 - A script (Code Mode) is handed back as a job by the same rules, whatever it waits for. It runs on, and the same actions control it; `stop` ends its commands with it. `read` and check-ins show its calls under way.
-- Inside a script `bash` waits for its command to finish, however long: the script is what is handed back. With `wait` (any number there), a command still running then is an error naming the job, never a partial result. A message ends no wait inside a script, it hands the script back; the action `wait` takes at most 5 minutes a call there too.
-- When the 5 minutes end a wait, the answer says once per job that this is long and often a sign that something is wrong, above all for tests: look at the output so far, find out what takes the time, and prefer running only what is needed, in parallel, or fixing the slow part, to starting it again unchanged. Nothing is ended for it: some builds rightly take long.
+- Inside a script `bash` waits for its command to finish, however long: the script is what is handed back. With `wait` (any number there), a command still running then is an error naming the job, never a partial result. A message ends no wait inside a script, it hands the script back; the action `wait` takes at most 5 minutes a call there, and no reason.
 - Running a command that already runs as a job in the same folder gives a warning.
+
+## The question after 30 seconds
+
+An agent waits 30 seconds for a command or script, in all: several short waits add up. Then it has it back and is asked: what does the output show, why does it take this long, is there a shorter way (fewer tests, in parallel, only what changed)? It stops the job and goes the shorter way, does something else meanwhile, or waits on with a `reason`: one sentence why it takes this long and why nothing shorter does. That buys up to 5 minutes (`wait` shortens them), then it is asked again, with its last reason. Every further wait needs a new one; without it, the wait ends at once and says so.
+
+- Nothing is ended for the question, and nobody judges a reason; it only has to be there.
+- A command may come with its `reason`, when the agent knows before that it takes long. A script can't: its agent gives one when it waits on.
+- `background: true` holds no agent up, so it isn't asked.
+
+## Who sees the reason
+
+- People: on the card of the running call, when they open it. A plugin can show the session's long calls: see "For other plugins".
+- The main agent: each message it gets comes with its subagents' long calls (whose, what, how long, why), their subagents' too. They are added to that one request to the model, so nothing wakes the main agent and nothing of it stays in its conversation. `bash({ action: "list" })` shows them too.
+
+## For other plugins
+
+`contract.ts` declares the remote `RunningCalls` of a session: every command and script from 30 seconds after its start until its end, with its agent, start and last reason, and whether it was started in the background. It changes only when one comes, goes or gets a reason. Read on the session gives it. A page follows it with `useHeld(RunningCalls, { session }, ["calls"])`. Command and reason are an agent's words: show them as text. Without this plugin nobody serves it.
 
 ## Which messages end a wait
 
@@ -39,14 +55,16 @@ After a restart of Pi or of the session's worker a command's job is reported los
 - A process that cleared its environment and left the job's process groups, or that Docker or systemd runs for the command, isn't found.
 - When Pi shuts down, detached processes stay until the session's next start ends them.
 - A forgotten job runs on and keeps its session's worker alive. Each check-in of an idle agent costs a model turn.
-- An agent without `bash` could not control a job: its scripts are not handed back, and hold it until they end. The same goes for a script that began before this plugin was there and goes on after a restart.
+- An agent without `bash` could not control a job: its scripts are not handed back, and hold it until they end. The same goes for a script that began before this plugin was there and goes on after a restart. They aren't among the long calls.
 - `stop` waits for the processes' end: usually at most 4 seconds, longer where the machine answers slowly.
 - What a handed-back script makes later (a document, a board) gets no card in the transcript, and its pictures come with its result. What it keeps with `store()` is there once it ended.
+- A restart forgets a script's reason, and what its agent waited for it.
+- An agent that stops a job and starts the same command again has 30 seconds anew.
 - It doesn't warn about files edited while a job runs.
 
 ## Times
 
-Environment variables of Pi's process, in seconds: `BACKGROUND_BASH_HAND_BACK` (300, and at most that; also a `wait` action's that names no time), `BACKGROUND_BASH_CHECK_INS` (`120,300,900`), and `BACKGROUND_BASH_SCRIPT_HAND_BACK` (120), for a command of a script that is not handed back itself.
+Environment variables of Pi's process, in seconds: `BACKGROUND_BASH_HAND_BACK` (30: how long an agent waits without a reason, and from when a call counts as long), `BACKGROUND_BASH_CHECK_INS` (`120,300,900`), and `BACKGROUND_BASH_SCRIPT_HAND_BACK` (120), for a command of a script that is not handed back itself.
 
 ## Turn it off
 

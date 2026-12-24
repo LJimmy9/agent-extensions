@@ -75,12 +75,9 @@ describe("a slow script", () => {
 			},
 		]);
 		await w.h.ask("Go.", context);
-		assert.match(
-			last(),
-			/Job \w{8}, this script, is still running after 2 s\. It goes on in the background\.[\s\S]*Not finished/,
-		);
+		assert.match(last(), /Job \w{8}, this script, is still running after 2 s\.[\s\S]*Not finished/);
 		assert.match(last(), /- bash, for 2 s: echo first; sleep 8[\s\S]*first/);
-		assert.match(last(), /5 min is long[\s\S]*don't start the script again unchanged/);
+		assert.match(last(), /is there a shorter way[\s\S]*don't run the script again beside it/);
 		assert.ok(!last().includes("REAL"));
 		assert.ok(took > 1_900 && took < 3_500, `${took} ms`);
 		const text = await message();
@@ -192,7 +189,10 @@ describe("a slow script", () => {
 		scripts(w.h, [script(`return load("kept") + 1;`)]);
 		await w.h.ask("Load.", context);
 		assert.match(last(), /43/);
-		scripts(w.h, [script(code), (text) => bash({ job: jobIn(text), action: "wait", wait: 10 })]);
+		scripts(w.h, [
+			script(code),
+			(text) => bash({ job: jobIn(text), action: "wait", wait: 10, reason: "It ends soon" }),
+		]);
 		await w.h.ask("Wait.", context);
 		assert.match(last(), /a script, finished after[\s\S]*shown/);
 		assert.equal(await pictures("toolResult"), 1);
@@ -283,7 +283,7 @@ describe("what ends or interrupts a script", () => {
 		await w.h.ask("Go.", context);
 		const id = jobIn(last());
 		await w.h.reload(context);
-		scripts(w.h, [bash({ job: id, action: "wait", wait: 20 })]);
+		scripts(w.h, [bash({ job: id, action: "wait", wait: 20, reason: "It ends soon" })]);
 		await w.h.ask("Wait.", context);
 		assert.match(last(), /finished after[\s\S]*survived/);
 	});

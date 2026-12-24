@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.6.0]
+
+### Added
+
+- `reason` on `bash`: why a command takes long and nothing shorter does. It shows on the running call's card and in the list of jobs.
+- The main agent reads of its subagents' long commands and scripts, with their reasons, beside the next message it gets. It isn't woken for it.
+- Other plugins can follow a session's long commands and scripts (`RunningCalls` in `contract.ts`).
+
+### Changed
+
+- An agent waits 30 seconds for a command or script, 5 minutes before. Then it is asked what the output shows and whether there is a shorter way. Waiting on takes a reason, for at most 5 minutes at a time.
+- What an agent reads about a running job is shorter after the first time.
+
 ## [0.5.0]
 
 ### Changed
