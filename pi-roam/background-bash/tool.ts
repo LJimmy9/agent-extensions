@@ -49,7 +49,7 @@ type ObjectSchema = { readonly properties: Readonly<Record<string, object>>; rea
 const DESCRIPTION = `
 You wait for a command at most 30 seconds. That is no deadline: nothing is stopped then. The command runs on, you get its output so far and a job id, and its result comes to you as a message. A message for you ends the wait the same way. \`background: true\` gives you the job id at once: for a server, or to do something else meanwhile. \`timeout\` kills the command and its work is lost: use it only for what may hang, never to stay under 30 seconds (nor \`timeout 25 …\` in the command).
 To control a job, call bash with \`action\` and \`job\` instead of \`command\`: \`wait\` (until it ends, or a message or another job's result comes in), \`read\` (its output so far), \`stop\` (ends it and every process it started), \`checkin\` (the next check-in after \`wait\` seconds); \`list\` needs no \`job\`.
-A job still running has not passed or finished: don't merge, report success or otherwise build on it before its result has come, and don't edit files it is testing or building. With nothing else to do, wait for the job instead of ending your turn, unless it never ends, as a server. Don't poll with \`read\`.`;
+A job still running has not passed or finished: don't merge, report success or otherwise build on it before its result has come, and don't edit files it is testing or building. With nothing else to do, wait for the job instead of ending your turn, unless your work doesn't need its result, as with a timer or a server. Don't poll with \`read\`.`;
 
 const PROPERTIES = {
 	wait: {

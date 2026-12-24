@@ -43,7 +43,7 @@ export function unfinishedText(what: "command" | "script", of: Waited, early?: E
 	lines.push(
 		of.told === true
 			? "Not finished: don't report it as done."
-			: `Not finished: don't report success, merge or build on it, don't edit files it is testing or building, and don't run the ${what} again beside it. Its result comes to you as a message; do something else meanwhile, or wait, but don't end your turn as if it were done (a server may just run on).`,
+			: `Not finished: don't report success, merge or build on it, don't edit files it is testing or building, and don't run the ${what} again beside it. Its result comes to you as a message, even after your turn ends. If your work needs the result, do something else meanwhile or wait, but don't end your turn as if it were done. If it doesn't, as with a timer or a server, end your turn when you have nothing else to do.`,
 	);
 	return lines.join("\n");
 }

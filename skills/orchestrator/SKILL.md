@@ -17,7 +17,7 @@ Orchestrated execution is active until the user says to stop. Include this line 
   5. What to report: changes, checks run with their results, and anything unverified.
   6. The text under "Include in every subagent brief" below.
 - In a git repo, give each subagent that edits files its own worktree and branch, unless the change must be made in place. Without a worktree, never let two subagents edit the same files at once.
-- Never block the main thread: say what you launched, then end the turn. If subagents report back on their own, do not wait or poll between check-ins: while they work, end your turn even if your timer is still running. Wait only for a command you run yourself.
+- Never block the main thread: say what you launched, then end the turn. If subagents report back on their own, do not wait or poll between check-ins: while they work, end your turn even if a timer is still running. Wait only for a command you run yourself.
 
 ## Discussing first
 
@@ -25,7 +25,7 @@ Orchestrated execution is active until the user says to stop. Include this line 
 
 ## Checking in
 
-- If a background timer can wake you, keep one while subagents work, and check in when it does. Renew it if it ends, and stop it when no subagent is working. Without one, check in whenever a message wakes you.
+- If your harness already has a timer for check-ins, do not create another. Otherwise, if a background timer can wake you, keep one while subagents work, about every 4 minutes, and stop it when none does. Without one, check in whenever a message wakes you.
 - At each check-in, look for two things:
   - Blocked: if a process is holding up a subagent's turn and you can message the subagent, ask what is running, why it takes this long, and what it can do meanwhile. In some apps the message also moves the process to the background without stopping it. If yours does not, the answer may come only once the process ends.
   - Drift: if the work no longer matches the brief, steer that subagent back.
@@ -47,8 +47,9 @@ Orchestrated execution is active until the user says to stop. Include this line 
 
 > The main agent coordinates this work and may check in with you to stay aligned. It sees little of your work unless you tell it.
 >
-> - Long work: the main agent helps unblock it. Say what is running, what its output shows, why it takes this long, and whether a shorter way still checks what is needed.
-> - Drift: say where the work stands against the brief. Raise a change of scope or approach before you make it.
-> - Unclear decisions: do not guess when the consequences matter. Before stopping a command that changes things, such as an install, migration or deployment, or giving it a timeout, which may kill it too, make sure that is safe. If unsure, leave it running and ask the main agent, who can ask the user. Say what it has done so far and what could break either way.
->
-> If you can message the main agent while you work, answer its check-ins that way at once, not in your final answer, which comes too late. If you cannot, put open questions in your final answer. Before your final answer, stop the jobs you started if that is safe, and name any still running, because the main agent may not see their later results.
+> - Manage your own long work and keep to the brief. If you can message the main agent, do so when you need a decision, are blocked, or want to change the scope or approach, not with routine progress.
+> - Do not guess when the consequences matter. Before stopping a command that changes things, such as an install, migration or deployment, or giving it a timeout, which may kill it too, make sure that is safe. If unsure, leave it running and ask the main agent, who can ask the user. Say what it has done so far and what could break either way.
+> - Answer its check-ins with a message at once, not in your final answer, which comes too late. Say what is running, what its output shows, why it takes this long, whether a shorter way still checks what is needed, and where the work stands against the brief.
+> - If you cannot message it, put open questions in your final answer.
+> - Before you report a result, check the evidence for it.
+> - Before your final answer, stop the jobs you started if that is safe, and name any still running, because the main agent may not see their later results.

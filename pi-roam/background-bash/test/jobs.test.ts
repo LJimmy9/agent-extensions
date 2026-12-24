@@ -44,7 +44,7 @@ const MISSING = /Waiting on needs a reason, and none was given/;
 
 /** What a running job's texts tell the agent. */
 const RULES =
-	/Not finished: don't report success, merge or build on it, don't edit files it is testing or building[\s\S]*don't end your turn as if it were done/;
+	/Not finished: don't report success, merge or build on it, don't edit files it is testing or building[\s\S]*don't end your turn as if it were done\. If it doesn't, as with a timer or a server, end your turn/;
 
 let w: World;
 let control: ChildProcess;
@@ -413,7 +413,7 @@ describe("the question after 30 seconds", () => {
 		);
 		assert.match(
 			ours!.description,
-			/has not passed or finished: don't merge, report success[\s\S]*don't edit files it is testing or building[\s\S]*wait for the job instead of ending your turn/,
+			/has not passed or finished: don't merge, report success[\s\S]*don't edit files it is testing or building[\s\S]*wait for the job instead of ending your turn, unless your work doesn't need its result, as with a timer or a server/,
 		);
 		assert.match(codemode!.description, /at most 30 seconds[\s\S]*Don't build on a script still/);
 		// The reason is only the parameter's own line's.

@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [0.7.1]
+
+### Changed
+
+- The bash description and the notice about a running job no longer tell an agent to wait for a job whose result its work doesn't need, such as a timer or a server: it ends its turn when it has nothing else to do.
+
 ## [0.7.0]
 
 ### Added
