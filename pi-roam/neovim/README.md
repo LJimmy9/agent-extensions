@@ -4,9 +4,9 @@ A real Neovim in a pane beside the chat. It looks like the rest of Pi, brings it
 
 ## Needs
 
-- **Neovim 0.13 or newer** on the device Pi runs on. macOS or Linux. No packages, no icon font, nothing is downloaded.
+- **Neovim 0.13 or newer** on the machine the session works on: the device Pi runs on, a container, or an SSH host. macOS or Linux. No packages, no icon font, nothing is downloaded.
 - Searching in files works without anything else, and faster where `rg` is installed.
-- Sessions that work on another machine can't be edited yet. The pane says so.
+- On another machine, Neovim runs there and opens that machine's files. The first time, Pi puts this plugin's `nvim/` folder into its own data folder there. Nothing else goes there, and none of your files or sign-ins do. Windows machines can't be used, and the pane says so.
 
 Your own Neovim configuration, plugins and state are neither read nor changed.
 
@@ -58,7 +58,7 @@ Install Neovim there, then either
 
 Nothing in it names this machine. Neovim is looked for on your login shell's PATH, then on Pi's, then in the usual folders. If you install it later, press **Check again** in the pane.
 
-What isn't in the folder: recent files, search history and rescued text, in `jl.neovim/` in Pi's data folder. They belong to the machine.
+What isn't in the folder: recent files, search history and rescued text, in `jl.neovim/` in Pi's data folder. They belong to the machine, and those of a container go when it is deleted.
 
 ## Who may use it
 
@@ -70,13 +70,14 @@ Whoever may use a terminal on the machine: Neovim can run any program. Pi checks
 2. `running.ts` starts it without a screen, `nvim --headless --clean -u nvim/init.lua --listen <socket>`, one per folder.
 3. It starts in one of Pi's kept terminals, only so that it outlives Pi's server.
 4. The socket's name comes from the folder, so a new server finds a running Neovim again without a list.
-5. `attach.ts` lets a page in, and `pipe.ts` copies bytes between its WebSocket and the socket, unread.
-6. `ui/` is a Neovim screen in the page, as other Neovim apps are: it speaks MessagePack-RPC and draws the lines as text.
-7. `colors.ts` reads the page's colours, and the theme in `nvim/` is made from them. A new look is followed at once.
-8. `editor.ts` keeps the connection. When it breaks, the last picture stays until the next one is there.
-9. `neovim-pane.tsx` draws what is around the picture: why there is none, notes, the phone's keys.
-10. `composer-link.tsx` is an invisible part of the message box: through it the pane adds quotes and gives it the keyboard. A chat hidden behind Neovim in one group of tabs has no message box; its text waits in `pending.ts`, over a reload too.
-11. `nvim/lua/pi/host.lua` is the other end: quotes, unsaved files, going back to the message box.
+5. `place.ts` is what 2 needs of a machine. For another one than Pi's own, `other-machine.ts` does it through Pi's daemon there, and reaches the socket through `nvim/relay.lua` in a terminal there.
+6. `attach.ts` lets a page in, and `pipe.ts` copies bytes between its WebSocket and the socket, unread.
+7. `ui/` is a Neovim screen in the page, as other Neovim apps are: it speaks MessagePack-RPC and draws the lines as text.
+8. `colors.ts` reads the page's colours, and the theme in `nvim/` is made from them. A new look is followed at once.
+9. `editor.ts` keeps the connection. When it breaks, the last picture stays until the next one is there.
+10. `neovim-pane.tsx` draws what is around the picture: why there is none, notes, the phone's keys.
+11. `composer-link.tsx` is an invisible part of the message box: through it the pane adds quotes and gives it the keyboard. A chat hidden behind Neovim in one group of tabs has no message box; its text waits in `pending.ts`, over a reload too.
+12. `nvim/lua/pi/host.lua` is the other end: quotes, unsaved files, going back to the message box.
 
 ## Turn it off
 
@@ -84,4 +85,4 @@ On the Plugins page, or `pi-roam plugin off jl.neovim`. Neovims that still run k
 
 ## Develop
 
-`npm test` runs the server with a real Neovim, and the parts that need none. `test/nvim/` tests the configuration and `test/ui/` draws the page's part by itself. There are no dependencies.
+`npm test` runs the server with a real Neovim, and the parts that need none. `NEOVIM_TEST_PODMAN=1 npm test` also tries it in a real container of the container plugin, which it makes and deletes. `test/nvim/` tests the configuration and `test/ui/` draws the page's part by itself. There are no dependencies.

@@ -1,9 +1,9 @@
 // The socket a pane is connected with (`<ATTACH_PATH>/<session>/<folder key>`). It is the person's whose sign-in the
-// single-use address was made for, and lets them do what a terminal on this machine would, so it asks for the same: Use
+// single-use address was made for, and lets them do what a terminal on that machine would, so it asks for the same: Use
 // of the machine the session works on, now and for as long as the socket is open. Read alone isn't enough: whoever speaks
 // to Neovim can run anything.
 
-import type { Socket } from "node:net";
+import type { Duplex } from "node:stream";
 import {
 	type Ctx,
 	checkValue,
@@ -20,6 +20,7 @@ import type { Host } from "./host.ts";
 import { ATTACH_PATH, CLOSE_DIED, CLOSE_QUIT, CLOSE_REFUSED } from "./own.ts";
 import { Early, pipe } from "./pipe.ts";
 import { neovimPlugin } from "./plugin.ts";
+import type { End } from "./running.ts";
 
 /** Something changed that the page can't know: it asks for a new address and connects again. */
 const CLOSE_AGAIN = 4000;
@@ -60,7 +61,7 @@ async function attach(socket: WebSocketHandle, request: HttpRequest, host: Host,
 		rows.some((row) => row.machine === machine && row.access === "use");
 	if (!mayUse(watch.value.rows)) return socket.close(CLOSE_REFUSED, "refused");
 	// Refused means at once: nothing typed after it may reach Neovim while the socket still closes.
-	let nvim: Socket | undefined;
+	let nvim: Duplex | undefined;
 	const refuse = () => {
 		nvim?.destroy();
 		socket.close(CLOSE_REFUSED, "refused");
@@ -81,11 +82,17 @@ async function attach(socket: WebSocketHandle, request: HttpRequest, host: Host,
 	});
 	const told = async () => {
 		// Ended only to make place for a new one: whoever types here on didn't ask for that.
-		const end = host.renewing(key) ? "died" : await host.ended(key);
+		// A machine that can't be reached can't tell: the page tries again.
+		const end = host.renewing(key) ? "died" : await host.ended(key).catch((): End => "running");
 		if (end === "running") socket.close(CLOSE_AGAIN, "again");
 		else socket.close(end === "quit" ? CLOSE_QUIT : CLOSE_DIED, end);
 	};
-	nvim = await host.connect(key);
+	try {
+		nvim = await host.connect(key);
+	} catch {
+		// Its machine can't be reached: the page's next try says so.
+		return socket.close(CLOSE_AGAIN, "again");
+	}
 	if (nvim === undefined) return told();
 	if (socket.readyState !== socket.OPEN) {
 		nvim.destroy();
