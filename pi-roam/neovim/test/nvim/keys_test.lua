@@ -332,6 +332,61 @@ t.test("keys: M goes on from match to match", function()
     t.equal(e:lines()[1], "foo", "as d*")
     after("cMX<Esc>")
     t.equal(e:lines()[1], "Xfoo")
+
+    -- Capitals count
+    lines = { "Foo foo FOO foo", "Bar x.y X.y", "foo bar x.y" }
+    local function left(keys, cursor)
+        after(keys, cursor)
+        return e:lines()
+    end
+    t.equal(after("M", { 1, 4 }), { 1, 12 })
+    t.equal(after("MM", { 1, 6 }), { 3, 0 }, "from inside the word")
+    t.equal(after("3M", { 1, 4 }), { 1, 4 }, "a count, around the end")
+    t.equal(after("Mn", { 1, 4 }), { 3, 0 })
+    t.equal(after("MnN", { 1, 4 }), { 1, 12 })
+    t.equal(after("M", { 1, 2 }), { 1, 0 }, "the only Foo")
+    t.equal(after("M", { 1, 3 }), { 1, 12 }, "between words, the next word's")
+    t.equal(after("vllM", { 2, 4 }), { 3, 8 }, "a selection")
+    t.equal(after("vlloMn", { 2, 4 }), { 2, 4 })
+    t.equal(after("Mjj<C-o>", { 1, 5 }), { 1, 5 }, "one step back")
+    for _, key in ipairs({ "*", "M" }) do
+        with(e, { "foo", "foo", "foo", "foo" })
+        e:lua("vim.cmd.clearjumps()")
+        e:type(key .. key .. key)
+        t.equal(e:lua("return #vim.fn.getjumplist()[1]"), 3, "one jump for each " .. key)
+    end
+    t.equal(after("/foo<CR>"), { 1, 4 })
+    t.equal(after("*n"), { 1, 8 }, "* takes them all")
+
+    lines = { "a FOO a b", "b A b a", "a" }
+    t.equal(left("dM"), { "a b", "b A b a", "a" })
+    t.equal(left("2dM"), { "a", "a" })
+    t.equal(left("cMX<Esc>"), { "Xa b", "b A b a", "a" })
+    t.equal(left("yMP"), { "a FOO a FOO a b", "b A b a", "a" })
+    t.equal(left("dMj0."), { "a b", "b a", "a" }, "a dot, for the word it is on")
+    -- More cursors, each at its own word
+    lines = { "foo a A a", "foo B b B", "foo c C c" }
+    t.equal(left("gL<Esc>"), lines)
+    local function each(keys)
+        e:type("<Esc><C-l>2q=")
+        with(e, lines)
+        e:type("gL")
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        e:type("<Esc><C-l>2q=")
+        return e:lines()
+    end
+    t.equal(each("1q= wM rX"), { "foo a A X", "foo B b X", "foo c C X" })
+    t.equal(each("1q= wdM"), { "foo a", "foo B", "foo c" })
+    t.equal(each("1q= wcMX<Esc>"), { "foo Xa", "foo XB", "foo Xc" })
+    t.equal(each("1q= wvM rX"), { "foo a A X", "foo B b X", "foo c C X" })
+
+    lines = { "", "x" }
+    t.equal(after("M"), { 1, 0 })
+    assert(e:shows("E348: No string under cursor") and not e:shows("traceback"))
+    t.equal(left("cMx"), { "", "x" }, "and c changes nothing")
+    t.equal(e:mode(), "n")
 end)
 
 t.test("keys: a cursor at the next match", function()

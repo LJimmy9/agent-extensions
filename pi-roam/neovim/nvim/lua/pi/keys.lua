@@ -24,6 +24,26 @@ local function call(module, name, ...)
     end
 end
 
+-- M: * with capitals taken exactly, whatever 'ignorecase' says, also by the n and N after it.
+-- * itself may stop at Foo already, so it only gives the pattern here, and n does the jump.
+local function next_match()
+    local count, at = vim.v.count1, vim.fn.getpos(".")
+    vim.cmd("normal! m'")
+    local selected = vim.fn.mode():find("^[vV\22]") ~= nil
+    -- "N" goes back to the start of this word. Neovim maps * itself in a selection
+    local ok, problem = pcall(vim.cmd, "silent keepjumps normal" .. (selected and " *" or "! *N"))
+    if ok then
+        if selected then
+            vim.fn.setpos(".", at)
+        end
+        vim.fn.setreg("/", "\\C" .. vim.fn.getreg("/"))
+        ok, problem = pcall(vim.cmd, "keepjumps normal! " .. count .. "n")
+    end
+    if not ok then
+        vim.api.nvim_echo({ { (problem:gsub("^.-(E%d+:)", "%1")) } }, true, { err = true })
+    end
+end
+
 -- <Esc> in normal mode: takes the extra cursors away, if there are any.
 local function one_cursor()
     local cursors = vim.api.nvim_create_namespace("nvim.multicursor")
@@ -49,7 +69,7 @@ function M.setup()
     key("nx", "k", "v:count == 0 ? 'gk' : 'k'", "Up a screen line", { expr = true })
     key("n", "<C-d>", "<C-d>zz", "Half a page down")
     key("n", "<C-u>", "<C-u>zz", "Half a page up")
-    key("nxo", "M", "*", "Next match of this word", { remap = true })
+    key("nxo", "M", next_match, "Next match of this word")
     key("nxo", "m", call("pi.pairs", "go"), "Other bracket or quote") -- remove this line to have m set marks again
 
     section("Editing")

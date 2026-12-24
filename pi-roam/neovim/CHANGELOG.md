@@ -16,6 +16,7 @@
 - The mark before a wrapped line is `›`, which Pi's code font has.
 - `m` also goes between quotes: `"`, `'`, `` ` ``, “ ” and ‘ ’, in the cursor's line. Brackets, words such as `if` and `end`, and counts work as before.
 - `m` and `M` also work after `d`, `c` and `y`: `dm` on a quote deletes the string with its quotes. Where `m` finds no partner, nothing is deleted.
+- `M` tells capitals apart: on `foo` it leaves out `Foo` and `FOO`, and so do `n` and `N` after it. `*` and searches with `/` still follow `ignorecase` and `smartcase`.
 - The picture fades with Pi's own timing and strength while the connection is lost.
 
 ### Security

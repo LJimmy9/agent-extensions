@@ -35,7 +35,7 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | `<leader>ff` `fg` `fb` `fr` `fc` `fo` | Find files, text in files, open files, recent files, files changed in git, this file's outline |
 | `<leader>ss`, Cmd+S | Save |
 | `m` | To the other end of a pair, and back: brackets, `if` and `end` and the like as `%`, and quotes `"` `'` `` ` `` “ ” ‘ ’. From elsewhere, to the partner of the first end at the cursor or after it: before a string to its last quote, inside one to its first. `dm`, `cm`, `ym` take both ends. Quotes pair within one line only |
-| `M` | The next match of this word, or of the selection, as `*`. `M` again or `n` goes on, `N` goes back, `3M` takes the third |
+| `M` | The next match of this word, or of the selection, as `*`, but capitals count: on `foo` it leaves out `Foo`. `M` again or `n` goes on, `N` goes back, `3M` takes the third |
 | `<leader>cq` | Quote the line or the selection to the message box, with a comment if you like. If the chat's tab is hidden behind Neovim's, the text goes in once you show the chat |
 | `<leader>cm` | Write a message into the message box |
 | `<leader>cc` | Back to the message box |
