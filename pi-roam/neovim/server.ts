@@ -1,14 +1,12 @@
 // The plugin on the server: `Neovim { session }`, which finds or starts the Neovim of a folder, and the sockets panes are
-// connected with. The machine rule is a terminal's: a person needs Use of the machine, read anew at each call.
+// connected with. The machine rule is a terminal's: a person needs Use of the machine, read anew at each call. And
+// `NeovimTools { session }` (`tools-object.ts`), by which the session's agents read what a `:Compile` came to.
 
-import { realpath } from "node:fs/promises";
 import {
 	type Admission,
 	type AdmitSelf,
 	allow,
-	BACKGROUND_CONTEXT,
 	type Ctx,
-	callerKeyOf,
 	contribute,
 	defineFacet,
 	deny,
@@ -18,22 +16,27 @@ import {
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import type { Location } from "@earendil-works/pi-roam/v1/harness";
+import { type Location, switchesValue } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, givesTo, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	MachineConnections,
-	type MachineHost,
 	type MachineKeep,
 	machineAccess,
 	machineAnswer,
-	reachMachine,
 } from "@earendil-works/pi-roam/v1/server/environments";
+import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { serveAttach } from "./attach.ts";
+import { NEOVIM_SWITCHES, NeovimToolsKind } from "./contract.ts";
+import { machineKind, reachFolder } from "./folder.ts";
 import { Host } from "./host.ts";
 import { messages } from "./messages.ts";
 import { ATTACH_PATH, Neovim, type Opened } from "./own.ts";
 import { neovimPlugin } from "./plugin.ts";
+import { serveTools } from "./tools-object.ts";
+
+/** The agents' tools' switches, a value per thing. */
+const NeovimSwitches = neovimPlugin.thingValue(NeovimToolsKind, "switches", switchesValue(NEOVIM_SWITCHES));
 
 export default defineFacet((facet) => {
 	const host = new Host();
@@ -45,6 +48,8 @@ export default defineFacet((facet) => {
 		host.start(dataDir, home);
 	});
 	serveAttach(facet, host);
+	serveToolSwitches(facet, NeovimToolsKind, NEOVIM_SWITCHES, NeovimSwitches);
+	serveTools(facet, host, () => machines?.value);
 	facet.serve(
 		Neovim,
 		({ session }, principal, _admitted, self) => {
@@ -66,29 +71,23 @@ export default defineFacet((facet) => {
 					});
 				const answer = await machineAnswer(things, session, at.machine, caller, ctx);
 				if (machineAccess(caller, answer) !== "use") return { kind: "noUse" };
-				// The kind is the server's own answer: a page could say anything.
-				const { kind } = (await things.answerOf(
-					{ workspace: session, thing: at.machine, callerKey: callerKeyOf({ kind: "server" }) },
-					ctx,
-				)) ?? { kind: undefined };
+				const kind = await machineKind(things, session, at, ctx);
 				if (kind === undefined) return { kind: "noUse" };
 				const here = kind === ThisDevice.name;
 				const opening = async () => {
-					const reached = await reachMachine(things, keep.value, session, at.machine, ctx);
-					if (!here && reached?.platform !== "posix") return { kind: "elsewhere" } as const;
-					if (reached?.terminals === undefined) return { kind: "cantKeep" } as const;
-					const folder = here
-						? await realpath(at.folder).catch(() => undefined)
-						: await folderOn(reached, at.folder, ctx);
-					if (folder === undefined) return { kind: "gone" } as const;
+					const reached = await reachFolder(
+						things,
+						keep.value,
+						() => (machines ?? keep).value,
+						session,
+						at,
+						kind,
+						ctx,
+					);
+					if (reached.kind !== "reached") return { kind: reached.kind };
+					const { folder, terminals, other } = reached;
 					host.start(runtime.value.dataDir, runtime.value.home);
-					const reach = async () => {
-						const now = await (machines ?? keep).value.reach(at.machine, kind, BACKGROUND_CONTEXT);
-						if (now === undefined) throw new Error("the machine can't be reached any more");
-						return now;
-					};
-					const other = here ? undefined : { host: reached, reach };
-					return host.open(folder, at.machine, reached.terminals, await things.pi({}, ctx), { ...how, other });
+					return host.open(folder, at.machine, terminals, await things.pi({}, ctx), { ...how, other });
 				};
 				const opened = await opening().catch((error: unknown) => {
 					// A page that lost its Neovim waits for the machine; who asks for one first is told what is wrong with it.
@@ -109,14 +108,6 @@ export default defineFacet((facet) => {
 		{ admit: admitPresent },
 	);
 });
-
-/** `folder` as `machine` spells it; undefined when it is gone. */
-async function folderOn(machine: MachineHost, folder: string, ctx: Ctx): Promise<string | undefined> {
-	const placed = await machine.env.canonicalPath(folder, ctx);
-	if (placed.ok) return placed.value;
-	if (placed.error.code === "not_found") return undefined;
-	throw placed.error;
-}
 
 const NOT_HERE: Admission<never> = deny("neovim: not present in this session", messages.message("notPresent"));
 const PRESENT: Admission<Record<string, never>> = allow({});

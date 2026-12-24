@@ -1,6 +1,22 @@
 // What the page asks of the server: a Neovim for the folder its session works in, answered as the address of its socket.
+// And what a session's worker asks for its agents: what `:Compile` came to in that Neovim.
 
-import { bool, lit, method, obj, opt, Server, SessionId, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import {
+	arr,
+	bool,
+	int,
+	lit,
+	method,
+	num,
+	obj,
+	oneOf,
+	opt,
+	Server,
+	SessionId,
+	type Static,
+	str,
+	union,
+} from "@earendil-works/pi-roam/v1";
 import { Location } from "@earendil-works/pi-roam/v1/harness";
 import { neovimPlugin } from "./plugin.ts";
 
@@ -58,5 +74,55 @@ export const Neovim = neovimPlugin.remote("neovim", {
 		open: method(obj({ at: Location, life: opt(str()) }), Opened),
 		/** Ends the Neovim of folder `at`, which doesn't answer, and starts a new one; one that answers is left alone. */
 		renew: method(obj({ at: Location }), Opened),
+	},
+});
+
+/** The most lines of output one read answers. */
+export const MOST_LINES = 2000;
+
+/** Which lines of the output: from `from` on, or its last ones. */
+export const AskedRun = obj({ from: opt(int({ min: 1 })), lines: int({ min: 1, max: MOST_LINES }) });
+export type AskedRun = Static<typeof AskedRun>;
+
+/** What `report` in `nvim/lua/pi/compile/init.lua` answers. */
+export const CompileRun = union([
+	obj({ state: lit("none") }),
+	obj({
+		state: oneOf("running", "ok", "failed", "stopped"),
+		command: str(),
+		folder: str(),
+		exitCode: opt(int()),
+		signal: opt(int()),
+		/** Seconds since 1970. */
+		startedAt: int(),
+		seconds: num(),
+		errors: int(),
+		warnings: int(),
+		places: arr(obj({ file: str(), line: int(), column: int(), type: oneOf("E", "W", "I"), text: str() })),
+		placesTotal: int(),
+		output: str(),
+		from: int(),
+		to: int(),
+		linesTotal: int(),
+		firstKept: int(),
+	}),
+]);
+export type CompileRun = Static<typeof CompileRun>;
+
+/** A session's Neovim, for the session's own agents: it only reads, and starts none. */
+export const NeovimTools = neovimPlugin.remote("neovim-tools", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: {
+		run: method(
+			obj({ at: Location, asked: AskedRun }),
+			union([
+				obj({ kind: lit("run"), run: CompileRun }),
+				obj({ kind: oneOf("elsewhere", "notRunning", "older", "busy") }),
+			]),
+		),
 	},
 });

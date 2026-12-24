@@ -20,13 +20,22 @@ import {
 	until,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { Machine } from "@earendil-works/pi-roam/v1/environments";
+import { Machine, type MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ids, owner, type person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import {
+	ids,
+	owner,
+	type person,
+	TEST_MODEL_PROVIDER,
+	type TestServer,
+	testHarness,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
 import { NvimFinder } from "../find-nvim.ts";
-import { CLOSE_DIED, CLOSE_QUIT, NEEDED, Neovim, type Opened } from "../own.ts";
+import { CLOSE_DIED, CLOSE_QUIT, NEEDED, Neovim, NeovimTools, type Opened } from "../own.ts";
 import { Decoder, encode } from "../ui/msgpack.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -41,6 +50,7 @@ let work: string;
 let t: TestServer;
 type Person = Awaited<ReturnType<typeof person>>;
 let me: Person;
+let copies: string[];
 let session: SessionId;
 let kind: KindName;
 let skip: string | undefined;
@@ -83,7 +93,8 @@ before(async () => {
 		if (found.kind === "found") await symlink(found.nvim.path, join(home, ".local/bin/nvim"));
 		await writeFile(container, played(home));
 	}
-	t = await testServer({ plugins: plugins.map(({ to }) => to) }, context);
+	copies = plugins.map(({ to }) => to);
+	t = await testServer({ plugins: [...copies, TEST_MODEL_PROVIDER] }, context);
 	me = await owner(t, context);
 	const by = { kind: "person", person: me.person } as const;
 	const folder = join(t.home, "project");
@@ -115,7 +126,13 @@ after(async () => {
 	await rm(root, { recursive: true, force: true });
 });
 
-async function open(folder = work, method: "open" | "renew" = "open", life?: string): Promise<Opened> {
+async function open(
+	folder = work,
+	method: "open" | "renew" = "open",
+	life?: string,
+	inSession = session,
+	on?: MachineId,
+): Promise<Opened> {
 	const { signIn } = await t.host.root(
 		async (ctx) =>
 			(await ctx.get(SignIns, {})).issue(
@@ -126,12 +143,12 @@ async function open(folder = work, method: "open" | "renew" = "open", life?: str
 	);
 	const link = await t.client({ ...me, signIn }, context);
 	return link.root(async (ctx) => {
-		const things = await ctx.get(ThingsList, { workspace: session, kind, from: "" });
+		const things = await ctx.get(ThingsList, { workspace: inSession, kind, from: "" });
 		const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the machine", ctx))).rows;
-		const machine = row === undefined ? undefined : idOf(Machine, row);
+		const machine = on ?? (row === undefined ? undefined : idOf(Machine, row));
 		assert.ok(machine);
 		const at = { machine, folder: ids.folder(folder) };
-		const neovim = await ctx.get(Neovim, { session });
+		const neovim = await ctx.get(Neovim, { session: inSession });
 		if (method === "renew") return neovim.renew({ at }, ctx);
 		return neovim.open(life === undefined ? { at } : { at, life }, ctx);
 	}, context);
@@ -139,8 +156,8 @@ async function open(folder = work, method: "open" | "renew" = "open", life?: str
 
 type Ready = Extract<Opened, { kind: "ready" }>;
 
-async function attach(folder = work) {
-	const answer = await open(folder);
+async function attach(folder = work, inSession = session, on?: MachineId) {
+	const answer = await open(folder, "open", undefined, inSession, on);
 	assert.equal(answer.kind, "ready", JSON.stringify(answer));
 	assert.equal((answer as Ready).here, false);
 	const { pathname } = new URL((answer as Ready).url, "http://pi");
@@ -262,4 +279,34 @@ it("ends a Neovim that hangs, once asked to", async (test) => {
 it("says that a folder isn't there, also when this device has one of that name", async (test) => {
 	if (skip) return test.skip(skip);
 	assert.deepEqual(await open(podman ? root : join(work, "none")), { kind: "gone" });
+});
+
+// Last: it makes a second container.
+it("lets an agent read what :Compile came to there", async (test) => {
+	if (skip) return test.skip(skip);
+	const by = { kind: "person", person: me.person } as const;
+	const machine = await t.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const { ContainerKind } = await import(join(CONTAINER, "contract.ts"));
+		const workspace = await things.pi({}, ctx);
+		const { thing } = await makeThing(things, ContainerKind, { workspace, name: "Agent's", input: {}, by }, ctx);
+		return idOf(Machine, { kind, implements: Machine.name, thing });
+	}, context);
+	assert.ok(machine);
+	const at = { machine, folder: ids.folder(work) };
+	const h = await testHarness(t, { plugins: [copies[0]!], location: at }, context);
+	test.after(() => h.close(context));
+	const read = () =>
+		h.host.root(
+			async (ctx) => (await ctx.get(NeovimTools, { session: h.session })).run({ at, asked: { lines: 9 } }, ctx),
+			context,
+		);
+	assert.deepEqual(await read(), { kind: "notRunning" });
+	const a = await attach(work, h.session, machine);
+	await a.lua("vim.cmd('Compile echo there; exit 3')");
+	let found = await read();
+	for (let i = 0; i < 100 && (found.kind !== "run" || found.run.state === "running"); i++) found = await read();
+	assert.ok(found.kind === "run" && found.run.state === "failed", JSON.stringify(found));
+	assert.deepEqual([found.run.output, found.run.exitCode, found.run.folder], ["there", 3, work]);
+	a.ws.close();
 });

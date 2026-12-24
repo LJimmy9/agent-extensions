@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, before, it } from "node:test";
@@ -24,15 +24,37 @@ import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ids, owner, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import {
+	ids,
+	owner,
+	person,
+	TEST_MODEL_PROVIDER,
+	type TestHarness,
+	type TestServer,
+	testHarness,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { type NeovimToolsId, NeovimToolsKind, OUTPUT_TOOL } from "../contract.ts";
 import { NvimFinder } from "../find-nvim.ts";
-import { ATTACH_PATH, CLOSE_DIED, CLOSE_QUIT, CLOSE_REFUSED, NEEDED, Neovim, type Opened } from "../own.ts";
+import {
+	ATTACH_PATH,
+	CLOSE_DIED,
+	CLOSE_QUIT,
+	CLOSE_REFUSED,
+	NEEDED,
+	Neovim,
+	NeovimTools,
+	type Opened,
+} from "../own.ts";
 import { keyOf } from "../running.ts";
 import { Decoder, encode } from "../ui/msgpack.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 let root: string;
+let copy: string;
 let t: TestServer;
 type Person = Awaited<ReturnType<typeof person>>;
 let me: Person;
@@ -45,9 +67,9 @@ before(async () => {
 	const found = await new NvimFinder({ memory: join(root, "nvim.json"), home: homedir(), needed: NEEDED }).find();
 	if (found.kind !== "found") skip = "no Neovim here";
 	if (skip !== undefined) return;
-	const copy = join(root, basename(ROOT));
+	copy = join(root, basename(ROOT));
 	await cp(ROOT, copy, { recursive: true, filter: (path) => !/node_modules|\/test$/.test(path) });
-	t = await testServer({ plugins: [copy] }, context);
+	t = await testServer({ plugins: [copy, TEST_MODEL_PROVIDER] }, context);
 	me = await owner(t, context);
 	folders = { one: join(t.home, `it's "one", two`), other: join(t.home, "other") };
 	const make = async (folder: string, count: number): Promise<SessionId[]> => {
@@ -320,4 +342,179 @@ it("throws a person out as soon as their Use is taken away", async (test) => {
 		await share.setRole({ party: { kind: "person", person: guest.person }, role: "viewer" }, ctx);
 	}, context);
 	assert.equal(await page.closed, CLOSE_REFUSED);
+});
+
+/** The machine every session here works on. */
+const machineOf = (session: SessionId) =>
+	t.host.root(async (ctx) => {
+		const things = await ctx.get(ThingsList, { workspace: session, kind: ThisDevice.name, from: "" });
+		const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the device", ctx))).rows;
+		return idOf(ThisDevice, row!)!;
+	}, context);
+
+/** What the tool answers an agent of `h`, or its refusal's text. */
+// biome-ignore lint/suspicious/noExplicitAny: what a script's text holds.
+async function output(h: TestHarness, args: object = {}): Promise<any> {
+	const code = `return JSON.stringify(await tools.${OUTPUT_TOOL}(${JSON.stringify(args)}));`;
+	h.respond([
+		fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Read.")]),
+	]);
+	await h.ask("Look at the compile errors.", context);
+	const { text } = h.results().at(-1)!;
+	const [line] = text.split("\n").filter((each) => each.startsWith("{"));
+	return line === undefined ? text : JSON.parse(line);
+}
+
+/** What a reader must leave as it is. */
+const EDITOR = `
+	local list = vim.fn.getqflist({ nr = '$', idx = 0, id = 0, changedtick = 0, winid = 0 })
+	return vim.json.encode({ vim.api.nvim_list_wins(), vim.api.nvim_get_current_win(), vim.api.nvim_win_get_cursor(0),
+		vim.fn.winsaveview(), #vim.api.nvim_list_bufs(), list, vim.fn.getreg(':'), vim.v.errmsg })`;
+
+const waitFor = async (what: string, done: () => Promise<boolean>) => {
+	for (let i = 0; i < 200; i++) {
+		if (await done()) return;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	throw new Error(`never: ${what}`);
+};
+
+it("lets an agent read what :Compile came to in its folder, and nothing more", async (test) => {
+	if (skip) return test.skip(skip);
+	const folder = join(t.home, "built");
+	await mkdir(folder);
+	const machine = await machineOf(sessions.one);
+	const at = { machine, folder: ids.folder(folder) };
+	const h = await testHarness(t, { plugins: [copy], location: at }, context);
+	test.after(() => h.close(context));
+
+	const running = pids().length;
+	assert.deepEqual(await output(h).then(({ state, why }) => [state, /No Neovim runs/.test(why)]), [
+		"unavailable",
+		true,
+	]);
+	assert.equal(pids().length, running, "a read starts no Neovim");
+
+	const page = await attach(h.session, folder);
+	const { state, why } = await output(h);
+	assert.deepEqual([state, /No :Compile ran/.test(why)], ["none", true]);
+	const compile = (command: string) =>
+		page.lua("vim.cmd.edit(vim.fn.getcwd() .. '/notes.txt') vim.cmd('Compile ' .. ...)", command);
+	const now = () => page.lua("return (require('pi.compile').status())");
+
+	// During a run: what there is so far.
+	await writeFile(join(folder, "a.c"), "int main() { return x; }\n");
+	await compile("echo one; sleep 60");
+	await waitFor("its first line", async () => (await output(h)).output?.includes("one"));
+	const during = await output(h);
+	assert.equal(during.state, "running");
+	assert.equal(during.exitCode, undefined);
+	await page.lua("vim.cmd('CompileStop')");
+	await waitFor("stopped", async () => !String(await now()).startsWith("running"));
+	assert.equal((await output(h)).state, "stopped");
+
+	// A failure, with colours.
+	await page.lua("vim.cmd('silent! only')");
+	await compile("printf '\\033[31mstart\\033[0m\\na.c:1:21: error: x undeclared\\n'; exit 2");
+	await waitFor("the end", async () => !String(await now()).startsWith("running"));
+	const before = await page.lua(EDITOR);
+	const failed = await output(h);
+	assert.equal(await page.lua(EDITOR), before);
+	assert.deepEqual(
+		[failed.state, failed.exitCode, failed.errors, failed.folder, failed.command.startsWith("printf")],
+		["failed", 2, 1, folder, true],
+	);
+	assert.deepEqual(failed.places, [
+		{ file: failed.places[0].file, line: 1, column: 21, type: "error", text: "x undeclared" },
+	]);
+	assert.match(failed.places[0].file, /a\.c$/);
+	assert.equal(failed.output, "start\na.c:1:21: error: x undeclared");
+	assert.ok(Math.abs(Date.parse(failed.startedAt) - Date.now()) < 60_000);
+
+	// Much output: the end by default, earlier parts on request, and what was dropped is said.
+	await compile("seq 1 30000");
+	await waitFor("the end", async () => !String(await now()).startsWith("running"));
+	const tail = await output(h, { lines: 3 });
+	assert.deepEqual([tail.state, tail.output, tail.to], ["ok", "29998\n29999\n30000", tail.linesTotal]);
+	assert.ok(tail.firstKept > 1);
+	const part = await output(h, { from: 25_000, lines: 2 });
+	assert.deepEqual([part.output, part.from, part.to], ["25000\n25001", 25_000, 25_001]);
+	const gone = await output(h, { from: 1, lines: 1 });
+	assert.equal(gone.from, gone.firstKept);
+
+	// Another folder, another session, a person: refused.
+	const other = { at: { machine, folder: ids.folder(folders.one) }, asked: { lines: 1 } };
+	const read = (host: typeof h.host, session: SessionId, args: typeof other) =>
+		host.root(async (ctx) => (await ctx.get(NeovimTools, { session })).run(args, ctx), context);
+	await assert.rejects(read(h.host, h.session, other), /no conversation of this session works in that folder/);
+	await assert.rejects(read(h.host, sessions.one, other), /neovim|forbidden/);
+	const link = await t.client(me, context);
+	await assert.rejects(
+		link.root(
+			async (ctx) => (await ctx.get(NeovimTools, { session: h.session })).run({ ...other, at }, ctx),
+			context,
+		),
+		/own agents only|forbidden/,
+	);
+
+	// Neovim answers nobody while it waits for the rest of a command, or hangs: the read gives up, and changes nothing.
+	const late = async () => {
+		const start = Date.now();
+		assert.match(String(await output(h)), /did not answer within 3 seconds, because it waits for a key/);
+		assert.ok(Date.now() - start < 8000);
+	};
+	await page.lua("vim.api.nvim_input('f')");
+	await late();
+	page.ws.send(encode([2, "nvim_input", ["<Esc>"]])); // the one call it still takes
+	assert.equal((await output(h)).state, "ok");
+	void page.lua("vim.uv.sleep(4500)");
+	await late();
+	await page.lua("return 1");
+	assert.equal((await output(h)).state, "ok");
+
+	// One that an earlier version of the plugin started.
+	await page.lua("package.loaded['pi.compile'] = nil");
+	assert.match((await output(h)).why, /started before the plugin had :Compile/);
+	page.ws.close();
+});
+
+it("refuses an agent whose session may not work on the machine", async (test) => {
+	if (skip) return test.skip(skip);
+	const folder = join(t.home, "kept-away");
+	await mkdir(folder);
+	const at = { machine: await machineOf(sessions.one), folder: ids.folder(folder) };
+	const h = await testHarness(t, { plugins: [copy], location: at }, context);
+	test.after(() => h.close(context));
+	const link = await t.client(me, context);
+	await link.root(async (ctx) => {
+		const hide = withTicks(await ctx.get(Workspace, { workspace: h.workspace }), "hide");
+		assert.ok(hide);
+		await hide.hideThing({ thing: at.machine, shown: false }, ctx);
+	}, context);
+	const read = () =>
+		h.host.root(
+			async (ctx) => (await ctx.get(NeovimTools, { session: h.session })).run({ at, asked: { lines: 1 } }, ctx),
+			context,
+		);
+	await assert.rejects(read(), /is not available to the caller here/);
+	assert.equal(typeof (await output(h)), "string");
+});
+
+it("gives no tool where its switch is off", async (test) => {
+	if (skip) return test.skip(skip);
+	const h = await testHarness(t, { plugins: [copy] }, context);
+	test.after(() => h.close(context));
+	assert.match((await output(h)).why, /works in no folder/);
+	const link = await t.client(me, context);
+	await link.root(async (ctx) => {
+		const things = await ctx.get(ThingsList, { workspace: h.session, kind: NeovimToolsKind.name, from: "" });
+		const { rows } = await until(things.list, (list) => list.rows.length > 0, within("the tools", ctx));
+		const { from, thing: id } = rows[0]!;
+		const at = { workspace: from ?? h.workspace, thing: id as NeovimToolsId };
+		const tools = withTicks(await ctx.get(NeovimToolsKind.contract, at), "edit");
+		assert.ok(tools);
+		await tools.switchTool({ tool: "output", on: false }, ctx);
+	}, context);
+	await waitFor("the switch", async () => /not a function|unknown|no tool/i.test(String(await output(h))));
 });

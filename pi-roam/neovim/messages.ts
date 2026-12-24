@@ -50,6 +50,11 @@ export const messages = neovimPlugin.messages({
 		right: "Right",
 		up: "Up",
 		down: "Down",
+		toolsNote: "Agents can read the command you ran last in the Neovim of their folder.",
+		toolsHidden: "Disabled here: agents here and below can’t read it.",
+		toolOutput: "Read the output of :Compile",
+		toolOutputLine:
+			"The command, its errors and its output, which may hold secrets it printed. Agents can’t run or stop it.",
 	},
 	de: {
 		title: "Neovim",
@@ -101,5 +106,10 @@ export const messages = neovimPlugin.messages({
 		right: "Rechts",
 		up: "Hoch",
 		down: "Runter",
+		toolsNote: "Agenten können den Befehl lesen, den du zuletzt im Neovim ihres Ordners ausgeführt hast.",
+		toolsHidden: "Hier ausgeschaltet: Agenten hier und darunter können ihn nicht lesen.",
+		toolOutput: "Die Ausgabe von :Compile lesen",
+		toolOutputLine:
+			"Den Befehl, seine Fehler und seine Ausgabe, auch Geheimnisse, die er ausgibt. Starten oder stoppen können Agenten ihn nicht.",
 	},
 });

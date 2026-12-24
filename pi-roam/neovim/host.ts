@@ -46,11 +46,21 @@ export class Host {
 	/** The Neovim of `folder` on `machine`; `pi`: this Pi's id. */
 	async open(folder: string, machine: MachineId, terminals: KeptTerminals, pi: string, opening: Opening) {
 		const { renew = false, life, other } = opening;
-		const scope = `${neovimPlugin.id("kept")}:${pi}`;
-		const neovims = other === undefined ? this.#onThisDevice(scope) : this.#on(machine, other, scope);
+		const neovims = this.#of(machine, pi, other);
 		this.#opened.set(neovims.keyOf(folder), { machine, neovims });
 		if (life !== undefined) return neovims.rejoin(folder, life);
 		return renew ? neovims.renew(folder, terminals) : neovims.open(folder, terminals);
+	}
+
+	/** A connection to the Neovim that runs for `folder`, also one of an earlier server's; it starts none. */
+	running(folder: string, machine: MachineId, pi: string, other: Other | undefined): Promise<Duplex | undefined> {
+		const neovims = this.#of(machine, pi, other);
+		return neovims.connect(neovims.keyOf(folder));
+	}
+
+	#of(machine: MachineId, pi: string, other: Other | undefined): Neovims {
+		const scope = `${neovimPlugin.id("kept")}:${pi}`;
+		return other === undefined ? this.#onThisDevice(scope) : this.#on(machine, other, scope);
 	}
 
 	#onThisDevice(scope: string): Neovims {
