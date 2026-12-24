@@ -45,11 +45,15 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 
 Pi's shortcuts win over Neovim's, so Cmd+K or Cmd+1 work from inside. Esc, Tab and Ctrl keys go to Neovim.
 
+**Copy and paste:** when you open Pi on the device it runs on and work in that device's files, `y` and `p` use its clipboard. Otherwise (Pi opened from another device, a container, an SSH host) what you yank still goes to your clipboard, but Neovim gets text you copied elsewhere only when you paste it: Cmd+V, or Ctrl+Shift+V off the Mac. `p` then gives what was last yanked, deleted or pasted in Neovim.
+
 On a phone there is a row of keys under the text. Its Ctrl holds for the next key.
 
 ## Run a command
 
-`:Compile make` runs the command in Neovim's folder while you go on editing. Without a command it asks, with the last one filled in.
+`:Compile make` runs the command in the current folder while you go on editing. Without a command it asks, with the last one of that folder filled in, or else the last one you ran.
+
+The current folder is the one you set with `:cd`, for a tab page with `:tcd`, or for a window with `:lcd`; `:pwd` shows it. For example, after `:cd hello`, `:Compile make` runs in `hello`. `:Recompile` stays in the folder of the last run, which the output names at its top. From the output or another list, the folder is that of the window you edit in.
 
 | Command | |
 | --- | --- |
@@ -57,10 +61,10 @@ On a phone there is a row of keys under the text. Its Ctrl holds for the next ke
 | `:Recompile` | The last command again, in the folder it ran in. One that still runs is stopped first. |
 | `:CompileStop` | Stops it and everything it started |
 
-- **Output** appears in a window below and follows the end until you scroll up. In it, Enter opens the place a line names, `]]` and `[[` go to the next and previous one, `r` runs again, `s` stops, `q` hides the window while the command runs on. The status line shows how it stands.
+- **Output** appears in a window below and follows the end until you scroll up. In it, Enter opens the place a line names, `]]` and `[[` go to the next and previous one, `r` runs again, `s` stops, `q` hides the window while the command runs on. The status line shows how it stands, and Neovim says how it ended when the output is not in sight.
 - **Errors** go into the quickfix list as they come, so `]q`, `[q` and `:copen` work from anywhere. After a run, the first `]q` opens the first place. All runs share one list; yours stay (`:colder`).
 - **Known formats:** gcc, clang, make, ninja, tsc, eslint, biome, node, cargo, go, pytest and Python. Your own `errorformat` goes first. Only files that exist are listed.
-- **Saving:** changed files of the folder are saved first. If one can't be, because it changed on disk for example, none is saved, nothing runs, and Neovim says why.
+- **Saving:** changed files of the project folder, and of the folder the command runs in, are saved first. If one can't be, because it changed on disk for example, none is saved, nothing runs, and Neovim says why.
 - **Limits:** the last 10,000 lines and the first 2,000 places are kept. The output says when lines were dropped.
 - The last command of each folder is remembered, also when Neovim ends, and never runs by itself. Quitting Neovim stops a running command.
 

@@ -11,12 +11,24 @@ local MOST_PLACES = 2000
 -- code, signal, started, clock, seconds, errors, warnings, reader, program, after }
 local run = nil
 local list = nil -- the id of its quickfix list, one for all runs
+local home = nil -- the folder Neovim started in, whatever :cd says since
 
 local function seconds(count)
     if count < 60 then
         return ("%.1f s"):format(count)
     end
     return ("%d min %d s"):format(math.floor(count / 60), math.floor(count % 60))
+end
+
+-- The current folder, as :cd, :tcd and :lcd set it. Where the output or another list has the
+-- keyboard, that of the window the user edits in: a list keeps the folder it was opened with.
+local function current_folder()
+    local win = util.main_window()
+    local buf = api.nvim_win_get_buf(win)
+    if not util.is_file(buf) and vim.bo[buf].filetype ~= "pi-files" then
+        win = output.editing_window() or win
+    end
+    return vim.fn.getcwd(win)
 end
 
 -- The last command ---------------------------------------------------------------------
@@ -41,18 +53,14 @@ local function keep(command, folder)
     end
 end
 
--- The command and its folder, or nil
-local function last()
-    if run then
-        return run.command, run.folder
-    end
-    local folder = vim.fn.getcwd(-1, -1)
+-- The last one in this folder, or nil
+local function kept(folder)
     local path = memory(folder)
     local file = path and io.open(path, "rb")
     if file then
         local command = file:read("*a")
         file:close()
-        return command ~= "" and command or nil, folder
+        return command ~= "" and command or nil
     end
 end
 
@@ -163,14 +171,15 @@ local function on_end(this, code, signal)
     local say = this.state == "failed" and util.error or util.say
     if this.after then
         vim.schedule(this.after)
-    else
+    elseif not output.shown_here() then -- a message would cover the same words at the output's end
         say(util.cut(this.command, 40) .. ": " .. text)
     end
 end
 
 local function start(command, folder)
     local buf = api.nvim_win_get_buf(util.main_window())
-    local problems = require("pi.disk").save_all_in(folder)
+    -- A command in a subfolder may read the rest of the project too
+    local problems = require("pi.disk").save_all_in({ home, folder })
     if #problems > 0 then
         util.error("Not run. " .. table.concat(problems, ". "))
         return
@@ -220,9 +229,11 @@ local function start_after(command, folder)
     end
 end
 
--- Puts ":Compile" into the command line, with the last command to change or take.
+-- Puts ":Compile" into the command line, with the last command to change or take: the last one
+-- in the current folder, or else the last one there was.
 function M.prompt()
-    local command = last() or ""
+    local folder = current_folder()
+    local command = run and (run.folder == folder and run.command or kept(folder) or run.command) or kept(folder) or ""
     api.nvim_feedkeys(":Compile " .. command:gsub("%c", "\22%0"), "ni", false) -- before what is typed already
 end
 
@@ -244,12 +255,13 @@ function M.compile(command)
         end
     end
     output.away = false
-    start_after(command, vim.fn.getcwd(-1, -1))
+    start_after(command, current_folder())
 end
 
--- The last command again, in the folder it ran in.
+-- The last command again, in the folder it ran in, wherever the user is by now.
 function M.again()
-    local command, folder = last()
+    local folder = run and run.folder or current_folder()
+    local command = run and run.command or kept(folder)
     if not command then
         M.prompt()
         return
@@ -335,6 +347,7 @@ end
 -- ---------------------------------------------------------------------------------------
 
 function M.setup()
+    home = vim.fn.getcwd(-1, -1)
     output.setup()
     -- Not complete = "shellcmdline": Neovim would write the file's name for each % and #
     local function complete(_, line, at)

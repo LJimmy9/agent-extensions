@@ -288,6 +288,7 @@ class Mounted implements NeovimUi {
 
 	paste(text: string): void {
 		if (text === "") return;
+		// For `p`. Only a paste may bring the clipboard: Neovim may run elsewhere, or be shared.
 		if (!this.#options.here) this.#host("clipboard", text);
 		const pieces: string[] = [];
 		for (let at = 0; at < text.length; ) {
@@ -580,7 +581,6 @@ class Mounted implements NeovimUi {
 		if (this.#told !== undefined) this.#rpc.notify("nvim_ui_set_focus", [focused]);
 		if (focused) {
 			void this.#greeted?.then((channel) => channel !== undefined && this.#focused && this.#host("focus", channel));
-			void this.#readClipboard();
 		} else this.holdCtrl(false);
 		this.#options.onEvent({ kind: "focus", focused });
 	}
@@ -644,17 +644,5 @@ class Mounted implements NeovimUi {
 		const done = document.execCommand("copy");
 		field.ownerDocument.removeEventListener("copy", onCopy, { capture: true });
 		if (!copied || !done) this.#options.onEvent({ kind: "copy-blocked", text });
-	}
-
-	/** Gives Neovim the clipboard for `p`, only where the browser allows it without asking. */
-	async #readClipboard(): Promise<void> {
-		if (this.#options.here || navigator.clipboard === undefined) return;
-		try {
-			const { state } = await navigator.permissions.query({ name: "clipboard-read" as PermissionName });
-			if (state !== "granted") return;
-			this.#host("clipboard", await navigator.clipboard.readText());
-		} catch {
-			// This browser knows no such permission: a paste brings the text.
-		}
 	}
 }

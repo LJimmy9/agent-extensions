@@ -28,11 +28,11 @@ div:has(> .pane, > div > .pane) {
 	min-block-size: 0;
 	/* Neovim draws below, the page's notes above. */
 	isolation: isolate;
-	transition: opacity 150ms;
+	transition: opacity var(--semantic-transition-fade);
 }
 
 .screen[data-lost] {
-	opacity: 0.5;
+	opacity: var(--semantic-number-opacity-message-pending);
 }
 
 .wait {
@@ -45,12 +45,15 @@ div:has(> .pane, > div > .pane) {
 	pointer-events: none;
 }
 
-/* Laid out as the terminal's empty pane is: centred, and scrolling where it is higher than the pane. */
+/* Laid out as the terminal's empty pane is: centred, scrolling where it is higher than the pane, without its icon in a
+   short one. */
 .state {
 	position: absolute;
 	inset: 0;
 	display: flex;
 	overflow: auto;
+	overscroll-behavior: contain;
+	container-type: size;
 	padding-inline: var(--semantic-dimension-space-padding-xx-large);
 }
 
@@ -71,6 +74,17 @@ div:has(> .pane, > div > .pane) {
 .stateIcon svg {
 	inline-size: var(--semantic-dimension-size-large);
 	block-size: var(--semantic-dimension-size-large);
+}
+
+@container (max-block-size: 10rem) {
+	.stateIcon {
+		display: none;
+	}
+}
+
+/* The one thing to do is as high as Pi's own on a phone. */
+.again[data-narrow] {
+	min-block-size: var(--semantic-dimension-size-x-large);
 }
 
 .said {
@@ -115,39 +129,23 @@ div:has(> .pane, > div > .pane) {
 	-webkit-user-select: none;
 }
 
+/* Eleven in one row: each takes its share of the width, without Elanor's padding. */
 .key {
 	flex: 1 1 0;
 	min-inline-size: 0;
-	block-size: 2.75rem;
-	padding: 0;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-medium);
-	background: none;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-code-primary);
-	-webkit-tap-highlight-color: transparent;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: 0;
 	-webkit-touch-callout: none;
 }
 
 .key[data-word] {
 	flex-grow: 1.35;
-	font: var(--semantic-typography-secondary);
 }
 
 /* The sign for a blank hangs below its line. */
 .space {
 	position: relative;
 	inset-block-start: -0.2em;
-}
-
-.key:active {
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
-	color: var(--semantic-color-text-primary);
-}
-
-.key[aria-pressed="true"] {
-	background: var(--semantic-color-background-fill-secondary);
-	color: var(--semantic-color-text-link);
 }
 
 /*
@@ -172,7 +170,7 @@ div:has(> .pane, > div > .pane) {
 	max-block-size: calc(
 		100dvh -
 		var(--jl-keyboard-top, 0px) -
-		2.75rem -
+		var(--semantic-dimension-size-x-large) -
 		var(--semantic-dimension-border-width-default)
 	);
 }

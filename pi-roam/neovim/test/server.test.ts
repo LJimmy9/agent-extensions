@@ -432,6 +432,19 @@ it("lets an agent read what :Compile came to in its folder, and nothing more", a
 	assert.equal(failed.output, "start\na.c:1:21: error: x undeclared");
 	assert.ok(Math.abs(Date.parse(failed.startedAt) - Date.now()) < 60_000);
 
+	// In a folder below, after :cd: the Neovim is still the session's, and the answer says where it ran.
+	await mkdir(join(folder, "below"));
+	await writeFile(join(folder, "below", "b.c"), "int b = y;\n");
+	await page.lua(
+		"vim.cmd('silent! only') vim.cmd.cd('below') vim.cmd('Compile ' .. ...)",
+		"echo 'b.c:1:9: error: y'; exit 1",
+	);
+	await waitFor("the end", async () => !String(await now()).startsWith("running"));
+	const below = await output(h);
+	assert.deepEqual([below.state, below.folder, below.output], ["failed", join(folder, "below"), "b.c:1:9: error: y"]);
+	assert.deepEqual(below.places, [{ file: "b.c", line: 1, column: 9, type: "error", text: "y" }]);
+	await page.lua("vim.cmd.cd('..')");
+
 	// Much output: the end by default, earlier parts on request, and what was dropped is said.
 	await compile("seq 1 30000");
 	await waitFor("the end", async () => !String(await now()).startsWith("running"));

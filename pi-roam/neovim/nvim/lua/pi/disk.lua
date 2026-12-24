@@ -696,13 +696,21 @@ local function why_not_saved(buf)
     end
 end
 
--- Saves every changed file in `folder` without a question. When one can't be saved so,
+-- Saves every changed file in these folders without a question. When one can't be saved so,
 -- none is. Answers why not, a text for each such file.
-function M.save_all_in(folder)
-    folder = util.canonical(folder .. "/x"):sub(1, -2)
+function M.save_all_in(folders)
+    folders = vim.tbl_map(function(folder)
+        return util.canonical(folder .. "/x"):sub(1, -2)
+    end, folders)
+    local function in_them(buf)
+        local path = util.canonical(api.nvim_buf_get_name(buf))
+        return vim.iter(folders):any(function(folder)
+            return vim.startswith(path, folder)
+        end)
+    end
     local buffers, problems = {}, {}
     for _, buf in ipairs(api.nvim_list_bufs()) do
-        if is_file(buf) and vim.bo[buf].modified and vim.startswith(util.canonical(api.nvim_buf_get_name(buf)), folder) then
+        if is_file(buf) and vim.bo[buf].modified and in_them(buf) then
             buffers[#buffers + 1] = buf
             local why = why_not_saved(buf)
             if why then

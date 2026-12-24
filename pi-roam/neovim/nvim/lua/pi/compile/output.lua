@@ -147,6 +147,7 @@ end
 
 -- The window ------------------------------------------------------------------------
 
+-- Its window in the current tab page, or nil
 local function shown_here()
     for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
         if valid() and api.nvim_win_get_buf(win) == buf then
@@ -154,6 +155,8 @@ local function shown_here()
         end
     end
 end
+
+M.shown_here = shown_here
 
 function M.show()
     make_buffer()
@@ -225,6 +228,8 @@ local function editing_window()
     end
     return second
 end
+
+M.editing_window = editing_window
 
 function M.jump()
     local index = place_at(api.nvim_win_get_cursor(0)[1] - 1)
