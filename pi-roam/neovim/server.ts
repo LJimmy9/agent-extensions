@@ -6,6 +6,7 @@ import {
 	type Admission,
 	type AdmitSelf,
 	allow,
+	BACKGROUND_CONTEXT,
 	type Ctx,
 	callerKeyOf,
 	contribute,
@@ -21,6 +22,8 @@ import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, givesTo, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	MachineConnections,
+	type MachineHost,
+	type MachineKeep,
 	machineAccess,
 	machineAnswer,
 	reachMachine,
@@ -34,7 +37,10 @@ import { neovimPlugin } from "./plugin.ts";
 
 export default defineFacet((facet) => {
 	const host = new Host();
+	/** Read here for what goes on once the page that opened a Neovim is gone. */
+	let machines: { readonly value: MachineKeep } | undefined;
 	contribute(facet, neovimPlugin.id("host"), (self) => {
+		machines = self.registry(MachineConnections);
 		const { dataDir, home } = self.registry(ServerRuntime).value;
 		host.start(dataDir, home);
 	});
@@ -47,7 +53,7 @@ export default defineFacet((facet) => {
 			const signIns = self.get(SignIns, {});
 			const keep = self.registry(MachineConnections);
 			const runtime = self.registry(ServerRuntime);
-			const reach = async (
+			const openAt = async (
 				at: Location,
 				how: { readonly renew?: boolean; readonly life?: string | undefined },
 				ctx: Ctx<PiRoamPrincipal>,
@@ -65,27 +71,52 @@ export default defineFacet((facet) => {
 					{ workspace: session, thing: at.machine, callerKey: callerKeyOf({ kind: "server" }) },
 					ctx,
 				)) ?? { kind: undefined };
-				if (kind !== ThisDevice.name) return { kind: "elsewhere" };
-				const reached = await reachMachine(things, keep.value, session, at.machine, ctx);
-				if (reached?.terminals === undefined) return { kind: "cantKeep" };
-				const folder = await realpath(at.folder).catch(() => undefined);
-				if (folder === undefined) return { kind: "gone" };
-				host.start(runtime.value.dataDir, runtime.value.home);
-				const opened = await host.open(folder, at.machine, reached.terminals, await things.pi({}, ctx), how);
+				if (kind === undefined) return { kind: "noUse" };
+				const here = kind === ThisDevice.name;
+				const opening = async () => {
+					const reached = await reachMachine(things, keep.value, session, at.machine, ctx);
+					if (!here && reached?.platform !== "posix") return { kind: "elsewhere" } as const;
+					if (reached?.terminals === undefined) return { kind: "cantKeep" } as const;
+					const folder = here
+						? await realpath(at.folder).catch(() => undefined)
+						: await folderOn(reached, at.folder, ctx);
+					if (folder === undefined) return { kind: "gone" } as const;
+					host.start(runtime.value.dataDir, runtime.value.home);
+					const reach = async () => {
+						const now = await (machines ?? keep).value.reach(at.machine, kind, BACKGROUND_CONTEXT);
+						if (now === undefined) throw new Error("the machine can't be reached any more");
+						return now;
+					};
+					const other = here ? undefined : { host: reached, reach };
+					return host.open(folder, at.machine, reached.terminals, await things.pi({}, ctx), { ...how, other });
+				};
+				const opened = await opening().catch((error: unknown) => {
+					// A page that lost its Neovim waits for the machine; who asks for one first is told what is wrong with it.
+					if (here || how.life !== undefined) throw error;
+					return { kind: "failed", detail: error instanceof Error ? error.message : String(error) } as const;
+				});
 				if (opened.kind === "failed") return { kind: "failed", detail: opened.detail };
 				if (opened.kind !== "ready") return opened;
 				const path = `${ATTACH_PATH}/${session}/${opened.key}`;
 				const { url } = await signIns.urlToken({ signIn: signedIn.signIn, path }, ctx);
-				return { kind: "ready", url, life: opened.life };
+				return { kind: "ready", url, life: opened.life, here };
 			};
 			return {
-				open: ({ at, life }, ctx) => reach(at, { life }, ctx),
-				renew: ({ at }, ctx) => reach(at, { renew: true }, ctx),
+				open: ({ at, life }, ctx) => openAt(at, { life }, ctx),
+				renew: ({ at }, ctx) => openAt(at, { renew: true }, ctx),
 			};
 		},
 		{ admit: admitPresent },
 	);
 });
+
+/** `folder` as `machine` spells it; undefined when it is gone. */
+async function folderOn(machine: MachineHost, folder: string, ctx: Ctx): Promise<string | undefined> {
+	const placed = await machine.env.canonicalPath(folder, ctx);
+	if (placed.ok) return placed.value;
+	if (placed.error.code === "not_found") return undefined;
+	throw placed.error;
+}
 
 const NOT_HERE: Admission<never> = deny("neovim: not present in this session", messages.message("notPresent"));
 const PRESENT: Admission<Record<string, never>> = allow({});

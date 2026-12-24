@@ -1,25 +1,23 @@
-// The Neovims that run on this device: one per folder, each a server on a unix socket of its own. It is started in a kept
+// The Neovims that run on one machine: one per folder, each a server on a unix socket of its own. It is started in a kept
 // terminal only so that it lives on when this server restarts; nothing reads that terminal. Which one runs is told by the
 // socket itself, whose name comes from the folder, so nothing has to be stored.
 
 import { createHash } from "node:crypto";
-import { access, chmod, lstat, mkdir, rm, stat } from "node:fs/promises";
-import { connect, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Duplex } from "node:stream";
 import type { KeptTerminals } from "@earendil-works/pi-roam/v1/server/environments";
 import type { Found, Nvim, NvimFinder } from "./find-nvim.ts";
 import { HELD_UP } from "./own.ts";
+import type { Place } from "./place.ts";
 import { encode } from "./ui/msgpack.ts";
 
 export type NeovimsOptions = {
-	/** A folder of the plugin's own: the sockets, what the configuration remembers, where Neovim was found. */
-	readonly folder: string;
-	/** The built-in configuration's folder. */
-	readonly config: string;
+	readonly place: Place;
 	readonly finder: Pick<NvimFinder, "find">;
 	/** Keeps this Pi's programs apart from another's. */
 	readonly scope: string;
+	/** Goes into its Neovims' names, as `/work` on one machine isn't `/work` on another; absent for this device. */
+	readonly machine?: string;
 };
 
 /** What an `open` came to: running, or why not. */
@@ -38,6 +36,8 @@ const START_MS = 10_000;
 /** How long an ending one may take to remove its socket. */
 const END_MS = 500;
 const LOOK_MS = 4;
+/** How long a Neovim that is being killed may still seem to run. */
+const CLOSING_MS = 100;
 /** How long one that is asked to end may take before it is killed: a program that hangs hears no request. */
 const TERM_MS = 1500;
 /** One that hangs doesn't answer in this time; one that was only busy when its end was asked for does. */
@@ -50,24 +50,33 @@ export class Neovims {
 	readonly #ending = new Set<string>();
 	/** How the last one of a folder ended, until the next starts: each of its pages asks. */
 	readonly #ends = new Map<string, Promise<End>>();
-	readonly #connected = new Map<string, Set<Socket>>();
+	readonly #connected = new Map<string, Set<Duplex>>();
 	#sockets: Promise<string> | undefined;
 
 	constructor(options: NeovimsOptions) {
 		this.#options = options;
 	}
 
+	get #place(): Place {
+		return this.#options.place;
+	}
+
+	/** The name of the Neovim of `folder`. */
+	keyOf(folder: string): string {
+		return keyOf(folder, this.#options.machine);
+	}
+
 	/** The Neovim of `folder` (a real path), started if none runs. Those who ask at once share one start. */
 	open(folder: string, terminals: KeptTerminals): Promise<Outcome> {
-		const key = keyOf(folder);
+		const key = this.keyOf(folder);
 		return this.#starting.get(key) ?? this.#share(key, this.#open(key, folder, terminals));
 	}
 
 	/** The Neovim of `folder` only if it still is the one of `life`: a page that lost it starts no other by itself. */
 	async rejoin(folder: string, life: string): Promise<Ready | Over> {
-		const key = keyOf(folder);
+		const key = this.keyOf(folder);
 		const socket = await this.socketOf(key);
-		const there = await ready(key, socket).catch(() => undefined);
+		const there = await this.#ready(key, socket).catch(() => undefined);
 		if (there !== undefined && there.life !== life) return { kind: "over", quit: false };
 		const end = await this.ended(key);
 		return end === "running" && there !== undefined ? there : { kind: "over", quit: end === "quit" };
@@ -78,18 +87,18 @@ export class Neovims {
 	 * is left alone: somebody else's page ended the hanging one already, or it came back.
 	 */
 	renew(folder: string, terminals: KeptTerminals): Promise<Outcome> {
-		const key = keyOf(folder);
+		const key = this.keyOf(folder);
 		const starting = this.#starting.get(key);
 		if (starting !== undefined && this.#ending.has(key)) return starting;
 		this.#ending.add(key);
 		const renewed = async (): Promise<Outcome> => {
 			await starting?.catch(() => {});
 			const socket = await this.socketOf(key);
-			if (await answers(socket)) return ready(key, socket);
+			if (await answers(await this.#place.connect(socket))) return this.#ready(key, socket);
 			await this.#end(folder, terminals, 0);
 			// Also of one that no kept terminal tells of any more.
 			for (const connection of this.#connected.get(key) ?? []) connection.destroy();
-			await rm(socket, { force: true });
+			await this.#place.remove(socket);
 			return this.#open(key, folder, terminals);
 		};
 		return this.#share(
@@ -113,8 +122,8 @@ export class Neovims {
 	}
 
 	/** A connection to the Neovim of `key`; undefined when none runs. */
-	async connect(key: string): Promise<Socket | undefined> {
-		const socket = await connectTo(await this.socketOf(key));
+	async connect(key: string): Promise<Duplex | undefined> {
+		const socket = await this.#place.connect(await this.socketOf(key));
 		if (socket === undefined) return undefined;
 		const all = this.#connected.get(key) ?? new Set();
 		this.#connected.set(key, all.add(socket));
@@ -138,18 +147,31 @@ export class Neovims {
 	async #ended(key: string): Promise<End> {
 		const quit = await this.#quitOf(key);
 		const socket = await this.socketOf(key);
-		if (await exists(quit)) {
-			await gone(socket);
-			await rm(quit, { force: true });
+		if (await this.#place.exists(quit)) {
+			await this.#gone(socket);
+			await this.#place.remove(quit);
 			return "quit";
 		}
-		const running = await connectTo(socket);
-		running?.destroy();
-		return running === undefined ? "died" : "running";
+		const running = await this.#place.connect(socket);
+		if (running === undefined) return "died";
+		// One that is being killed may take a connection yet, and closes it at once.
+		const closed = await Promise.race([
+			new Promise<true>((resolve) => {
+				running.on("error", () => {});
+				running.once("close", () => resolve(true)).resume();
+			}),
+			sleep(CLOSING_MS).then(() => false),
+		]);
+		running.destroy();
+		return closed ? "died" : "running";
 	}
 
 	async socketOf(key: string): Promise<string> {
-		this.#sockets ??= this.#socketFolder();
+		// One that couldn't be made, as its machine couldn't be reached, is tried again.
+		this.#sockets ??= this.#socketFolder().catch((error: unknown) => {
+			this.#sockets = undefined;
+			throw error;
+		});
 		return join(await this.#sockets, `${key}.sock`);
 	}
 
@@ -160,19 +182,19 @@ export class Neovims {
 
 	async #open(key: string, folder: string, terminals: KeptTerminals): Promise<Outcome> {
 		const socket = await this.socketOf(key);
-		const running = await connectTo(socket);
+		const running = await this.#place.connect(socket);
 		if (running !== undefined) {
 			running.destroy();
 			// Its socket may be gone by now: it was just ending.
-			const there = await ready(key, socket).catch(() => undefined);
+			const there = await this.#ready(key, socket).catch(() => undefined);
 			if (there !== undefined) return there;
 		}
 		const found = await this.#options.finder.find();
 		if (found.kind !== "found") return found;
 		// Nothing answers there: what is left is one that is just ending, which removes it itself, or a crash's.
-		if (await exists(socket)) {
-			await gone(socket);
-			await rm(socket, { force: true });
+		if (await this.#place.exists(socket)) {
+			await this.#gone(socket);
+			await this.#place.remove(socket);
 		}
 		// One that runs but can't be reached, its socket gone, would keep its unsaved text to itself for good.
 		await this.#end(folder, terminals, END_MS);
@@ -192,8 +214,8 @@ export class Neovims {
 			}
 		};
 		if (!(await gone(patience))) {
-			for (const { pid } of await running()) signal(pid, "SIGTERM");
-			if (!(await gone(TERM_MS))) for (const { pid } of await running()) signal(pid, "SIGKILL");
+			for (const { pid } of await running()) await this.#place.signal(pid, "TERM");
+			if (!(await gone(TERM_MS))) for (const { pid } of await running()) await this.#place.signal(pid, "KILL");
 		}
 		for (const { id } of await kept()) await terminals.close(scope, id).catch(() => {});
 	}
@@ -205,13 +227,14 @@ export class Neovims {
 		nvim: Nvim,
 		terminals: KeptTerminals,
 	): Promise<Ready | Failed> {
-		const { config, scope } = this.#options;
-		const state = join(this.#options.folder, "state");
-		await mkdir(state, { recursive: true, mode: 0o700 });
+		const { scope } = this.#options;
+		const config = await this.#place.config();
+		const state = join(this.#place.folder, "state");
+		await this.#place.privateFolder(state);
 		const quit = await this.#quitOf(key);
 		// Who asks how the last one ended still gets its own answer.
 		await this.#ends.get(key);
-		await rm(quit, { force: true });
+		await this.#place.remove(quit);
 		this.#ends.delete(key);
 		let said = "";
 		const remote = await terminals.open({
@@ -263,10 +286,10 @@ export class Neovims {
 		);
 		void forgetEnded(terminals, scope);
 		for (const until = Date.now() + START_MS; Date.now() < until; await sleep(LOOK_MS)) {
-			const reached = await connectTo(socket);
+			const reached = await this.#place.connect(socket);
 			if (reached !== undefined) {
 				reached.destroy();
-				return ready(key, socket);
+				return this.#ready(key, socket);
 			}
 			if (ended) return { kind: "failed", detail: plain(said) };
 		}
@@ -274,42 +297,33 @@ export class Neovims {
 		return { kind: "failed", detail: plain(said) };
 	}
 
+	/** A Neovim makes its socket anew, so the file tells its life. */
+	async #ready(key: string, socket: string): Promise<Ready> {
+		return { kind: "ready", key, life: await this.#place.lifeOf(socket) };
+	}
+
+	/** Waits until an ending Neovim has removed its `socket`, so that the next start meets no trace of it. */
+	async #gone(socket: string): Promise<void> {
+		for (const until = Date.now() + END_MS; Date.now() < until; await sleep(LOOK_MS))
+			if (!(await this.#place.exists(socket))) return;
+	}
+
 	/** Where the sockets are: a folder only this user can enter, since a socket itself lets everyone in. */
 	async #socketFolder(): Promise<string> {
-		const { folder } = this.#options;
+		const { folder, temporary, privateFolder } = this.#place;
 		await privateFolder(folder);
 		if (Buffer.byteLength(join(folder, `${keyOf("")}.sock`)) <= SOCKET_PATH_MAX) return folder;
-		const short = join(tmpdir(), `pi-neovim-${keyOf(folder)}`);
+		const short = join(temporary, `pi-neovim-${keyOf(folder)}`);
 		const place = Buffer.byteLength(short) + 18 <= SOCKET_PATH_MAX ? short : `/tmp/pi-neovim-${keyOf(folder)}`;
 		await privateFolder(place);
 		return place;
 	}
 }
 
-/** A Neovim makes its socket anew, so the file tells its life. */
-async function ready(key: string, socket: string): Promise<Ready> {
-	const { ino, birthtimeMs } = await stat(socket);
-	return { kind: "ready", key, life: `${ino}-${birthtimeMs}` };
-}
-
-/** Waits until an ending Neovim has removed its `socket`, so that the next start meets no trace of it. */
-async function gone(socket: string): Promise<void> {
-	for (const until = Date.now() + END_MS; Date.now() < until; await sleep(LOOK_MS))
-		if (!(await exists(socket))) return;
-}
-
 /** The name of a folder's Neovim. */
-export function keyOf(folder: string): string {
-	return createHash("sha256").update(folder).digest("hex").slice(0, 12);
-}
-
-/** Makes `path`, or takes one that is this user's own and nobody else's: in /tmp anyone could have made it first. */
-async function privateFolder(path: string): Promise<void> {
-	await mkdir(path, { recursive: true, mode: 0o700 });
-	const made = await lstat(path);
-	const me = process.getuid?.();
-	if (!made.isDirectory() || (me !== undefined && made.uid !== me)) throw new Error(`${path} belongs to someone else`);
-	if ((made.mode & 0o077) !== 0) await chmod(path, 0o700);
+export function keyOf(folder: string, machine?: string): string {
+	const name = machine === undefined ? folder : `${machine}\0${folder}`;
+	return createHash("sha256").update(name).digest("hex").slice(0, 12);
 }
 
 /** Programs of earlier servers' that ended while no server was there to forget them. */
@@ -322,24 +336,8 @@ async function forgetEnded(terminals: KeptTerminals, scope: string): Promise<voi
 	}
 }
 
-function connectTo(path: string): Promise<Socket | undefined> {
-	return new Promise((resolve) => {
-		const socket = connect(path);
-		const failed = () => {
-			socket.destroy();
-			resolve(undefined);
-		};
-		socket.once("error", failed);
-		socket.once("connect", () => {
-			socket.off("error", failed);
-			resolve(socket);
-		});
-	});
-}
-
-/** Whether the Neovim at `path` answers and takes keys; one that hangs still takes connections. */
-async function answers(path: string): Promise<boolean> {
-	const socket = await connectTo(path);
+/** Whether the Neovim behind `socket` answers and takes keys; one that hangs still takes connections. */
+async function answers(socket: Duplex | undefined): Promise<boolean> {
 	if (socket === undefined) return false;
 	const answered = new Promise<boolean>((resolve) => {
 		// The answer ends with its value, and that is `""`, one byte in MessagePack.
@@ -356,15 +354,6 @@ async function answers(path: string): Promise<boolean> {
 	}
 }
 
-/** The daemon says it runs, so the number is still that program's; it may end just now. */
-function signal(pid: number, name: "SIGTERM" | "SIGKILL"): void {
-	try {
-		process.kill(pid, name);
-	} catch {
-		// Gone already.
-	}
-}
-
 /** What a program wrote for a terminal, as text for people. */
 function plain(output: string): string {
 	return (
@@ -375,13 +364,6 @@ function plain(output: string): string {
 			.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
 			.trim()
 			.slice(0, 600)
-	);
-}
-
-function exists(path: string): Promise<boolean> {
-	return access(path).then(
-		() => true,
-		() => false,
 	);
 }
 
