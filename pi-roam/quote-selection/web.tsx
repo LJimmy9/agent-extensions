@@ -21,9 +21,9 @@
 //
 // Another plugin can have a part of its own quoted from (`REGION`), and offer lines a person picked there (`PICKED`).
 
-import { announce, Composer } from "@earendil-works/elanor-react";
+import { announce, Button, Composer } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { pageHold, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { pageHold, ReplyIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import {
@@ -52,7 +52,6 @@ import { messages } from "./messages.ts";
 import { PaneToolsHold } from "./pane-tools.tsx";
 import { CHANGES, COMMIT_ASKED, COMMIT_MARK, FRAME, PICKED, PICKED_IN, QUOTED, REGION } from "./places.ts";
 import { quoteSelectionPlugin } from "./plugin.ts";
-import { FormatQuoteIcon } from "./quote-icon.tsx";
 import { blockquote, gapAfter, selectionMarkdown } from "./quote-markdown.ts";
 import { ignoreSecondTap, PILL_MS, spotBefore } from "./second-tap.ts";
 import styles from "./selection-quote.module.css";
@@ -93,8 +92,8 @@ type Region = { readonly kind: "transcript" | "changes" | "part"; readonly eleme
 type PillPlace = { readonly x: number; readonly top: number; readonly side: "above" | "below" | "apart" };
 const NONE: Shown = { kind: "none" };
 
-/** The pill's height and the gap to the selection, in pixels. */
-const PILL = 34;
+/** The pill's height (Elanor's medium size, a Button's) and the gap to the selection, in pixels. */
+const PILL = 32;
 const GAP = 10;
 /** How close to the transcript's sides the pill's centre may come. */
 const SIDE = 56;
@@ -326,11 +325,12 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 	if (shown.kind === "offer") {
 		const style: CSSProperties = { left: shown.at.x, top: shown.at.top };
 		popup = (
-			<button
+			<Button
 				className={styles.pill}
 				data-finger={shown.finger ? "" : undefined}
 				data-quote-selection=""
 				data-side={shown.at.side}
+				iconStart={<ReplyIcon />}
 				// Keeps the selection and the focus where they are until the press.
 				onMouseDown={(event) => event.preventDefault()}
 				onPointerDown={(event) => event.preventDefault()}
@@ -343,11 +343,9 @@ export function SelectionQuote({ where }: ComposerButtonProps) {
 					pressed.current = true;
 				}}
 				style={style}
-				type="button"
 			>
-				<FormatQuoteIcon size={18} />
-				<span>{shown.lines === undefined ? t("quote") : t("quoteLines", shown.lines)}</span>
-			</button>
+				{shown.lines === undefined ? t("quote") : t("quoteLines", shown.lines)}
+			</Button>
 		);
 	}
 	const committer = pickedPane?.querySelector(`[${COMMIT_MARK}]`);

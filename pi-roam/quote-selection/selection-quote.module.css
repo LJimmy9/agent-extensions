@@ -8,71 +8,53 @@
 		var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 
-/* The pill: the accent's fill, round, with an arrow toward the selection; it pops in with a little spring. */
+/* The pill: Elanor's primary Button over the page, with an arrow toward the selection; it comes as Elanor's popups do. */
 .pill {
 	inline-size: max-content;
-	white-space: nowrap;
+	block-size: var(--semantic-dimension-size-medium);
 	position: fixed;
-	z-index: 1000;
+	z-index: var(--semantic-number-layer-overlay);
 	translate: -50% 0;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	block-size: 34px;
-	padding: 0 14px 0 11px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-full);
-	background: var(--semantic-color-background-fill-primary);
-	color: var(--semantic-color-text-on-primary-fill);
-	font: var(--semantic-typography-ui-label);
-	font-weight: 600;
-	letter-spacing: 0.01em;
-	cursor: pointer;
+	/* The Button's own edge, and a popup's shadow. */
 	box-shadow:
-		var(--semantic-shadow-popup),
-		0 6px 16px -6px color-mix(in srgb, var(--semantic-color-background-fill-primary) 60%, transparent);
+		inset 0 0 0 var(--semantic-dimension-border-width-default) var(--semantic-color-border-edge),
+		var(--semantic-shadow-popup);
 	transform-origin: 50% 100%;
-	transition:
-		background-color 120ms ease,
-		transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
-	animation: pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
-	-webkit-user-select: none;
-	user-select: none;
+	animation:
+		popup-fade var(--semantic-transition-fade),
+		popup-scale var(--semantic-transition-movement-popup);
 }
 
 .pill[data-side="below"] {
 	transform-origin: 50% 0;
 }
 
-/* For a finger: as high as a thumb needs (`TOUCH_PILL`), a tap only a tap, under what opens over the page. */
+/* For a finger: as high as a thumb needs (`TOUCH_PILL`), under what opens over the page. */
 .pill[data-finger] {
-	z-index: 1;
-	gap: 8px;
+	z-index: var(--semantic-number-layer-raised);
 	block-size: 44px;
-	padding: 0 20px 0 16px;
-	font: var(--semantic-typography-ui-primary);
-	font-weight: 600;
-	touch-action: manipulation;
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-medium)
+		var(--semantic-dimension-space-control-padding-inline-large);
 	-webkit-touch-callout: none;
 }
 
 /* The arrow: a small turned square under the pill (over it where the pill stands below the selection). */
 .pill::after {
+	--arrow: var(--semantic-dimension-size-xx-small);
 	content: "";
 	position: absolute;
 	inset-inline-start: 50%;
-	inset-block-end: -4px;
-	inline-size: 9px;
-	block-size: 9px;
+	inset-block-end: calc(var(--arrow) / -2);
+	inline-size: var(--arrow);
+	block-size: var(--arrow);
 	translate: -50% 0;
 	rotate: 45deg;
-	border-radius: 2px;
 	background: inherit;
 }
 
 .pill[data-side="below"]::after {
 	inset-block-end: auto;
-	inset-block-start: -4px;
+	inset-block-start: calc(var(--arrow) / -2);
 }
 
 /* Apart from the selection, past the phone's own menu: it points at nothing. */
@@ -80,133 +62,63 @@
 	content: none;
 }
 
-.pill:hover {
-	background: var(--semantic-color-background-fill-primary-hover);
-	transform: translateY(-2px);
-}
-
-.pill:active {
-	background: var(--semantic-color-background-fill-primary-active);
-	transform: scale(0.95);
-}
-
-.pill:focus-visible {
-	outline: 2px solid var(--semantic-color-focus-ring);
-	outline-offset: 2px;
-}
-
-/* For a moment in the pressed button's place: a draft out of sight took the quote. It takes no press. */
+/*
+ * For a moment in the pressed button's place: a draft out of sight took the quote. It looks as Elanor's Tooltip does, and
+ * takes no press.
+ */
 .told {
 	position: fixed;
-	z-index: 1000;
+	z-index: var(--semantic-number-layer-overlay);
 	translate: -50% -50%;
-	padding: 8px 14px;
-	border-radius: var(--semantic-dimension-radius-full);
-	background: var(--semantic-color-text-primary);
-	color: var(--semantic-color-background-canvas);
-	font: var(--semantic-typography-ui-label);
+	padding-block: var(--semantic-dimension-space-control-padding-block-small);
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	box-shadow: var(--semantic-shadow-popup);
 	white-space: nowrap;
 	pointer-events: none;
-	animation: rise 220ms ease-out;
+	animation:
+		popup-fade var(--semantic-transition-fade),
+		popup-scale var(--semantic-transition-movement-popup);
 }
 
-/* The bar over the Changes pane's bottom while files are picked there: how many, Quote and Clear. */
+/*
+ * The bar over the Changes pane's bottom while files are picked there: how many, Quote, Commit and Clear, Elanor's
+ * buttons on the surface of its Popover.
+ */
 .bar {
 	position: fixed;
-	z-index: 999;
+	/* Under the pill. */
+	z-index: calc(var(--semantic-number-layer-overlay) - 1);
 	translate: -50% 0;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	block-size: 40px;
-	padding: 0 5px 0 16px;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-padding-x-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-large);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
-	border-radius: var(--semantic-dimension-radius-full);
+	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-label);
+	font: var(--semantic-typography-ui-primary);
 	box-shadow: var(--semantic-shadow-popup);
 	white-space: nowrap;
-	animation: rise 220ms cubic-bezier(0.34, 1.4, 0.64, 1);
+	transform-origin: 50% 100%;
+	animation:
+		popup-fade var(--semantic-transition-fade),
+		popup-scale var(--semantic-transition-movement-popup);
 }
 
 .barCount {
-	margin-inline-end: 6px;
-	font-weight: 600;
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
 	font-variant-numeric: tabular-nums;
-}
-
-.barQuote,
-.barCommit,
-.barClear {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	block-size: 30px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-full);
-	font: var(--semantic-typography-ui-label);
-	font-weight: 600;
-	cursor: pointer;
-	transition:
-		background-color 120ms ease,
-		transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.barQuote {
-	padding: 0 14px 0 10px;
-	background: var(--semantic-color-background-fill-primary);
-	color: var(--semantic-color-text-on-primary-fill);
-}
-
-.barQuote:hover {
-	background: var(--semantic-color-background-fill-primary-hover);
-	transform: translateY(-1px);
-}
-
-.barQuote:active {
-	background: var(--semantic-color-background-fill-primary-active);
-	transform: scale(0.96);
-}
-
-.barCommit {
-	padding: 0 14px;
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
-	background: transparent;
-	color: var(--semantic-color-text-primary);
-}
-
-.barCommit:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	transform: translateY(-1px);
-}
-
-.barClear {
-	inline-size: 30px;
-	padding: 0;
-	background: transparent;
-	color: var(--semantic-color-text-secondary);
-}
-
-.barClear:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	color: var(--semantic-color-text-primary);
-}
-
-.barQuote:focus-visible,
-.barCommit:focus-visible,
-.barClear:focus-visible {
-	outline: 2px solid var(--semantic-color-focus-ring);
-	outline-offset: 2px;
 }
 
 /* Worked by touch, where the pane has no place for the bar of its own (`files-bar.module.css`): as high as a thumb needs. */
 @media (pointer: coarse) {
-	.bar {
-		block-size: 54px;
-	}
-
 	.barQuote,
 	.barCommit,
 	.barClear {
@@ -218,27 +130,22 @@
 	}
 }
 
-@keyframes pop {
+@keyframes popup-fade {
 	from {
-		opacity: 0;
-		transform: scale(0.6) translateY(6px);
+		opacity: var(--semantic-number-opacity-hidden);
 	}
 }
 
-@keyframes rise {
+@keyframes popup-scale {
 	from {
-		opacity: 0;
-		transform: scale(0.94) translateY(6px);
+		transform: scale(var(--semantic-number-scale-popup));
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.pill,
-	.bar,
-	.barQuote,
-	.barCommit,
-	.barClear {
+	.told,
+	.bar {
 		animation: none;
-		transition: none;
 	}
 }
