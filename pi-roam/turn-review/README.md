@@ -31,7 +31,7 @@ A turn is everything since the answer before. A run that was stopped or failed c
 - **Changes after the newest answer**: they show once the main agent answers again.
 - **Files of turns before it was installed.** Their tool calls show. Turns from before 0.3.0 have no pictures or models.
 - **Who made a change.** It compares what was there before with what is there after the turn, so what you or another session changed meanwhile counts too: in the repository from the turn's first tool call on, in another file from the first call that names it; and all the time from one answer to the next where a subagent worked on through the first.
-- **What git fails on**: where it can't read a repository's state, or takes over ten seconds, its folder is compared as one without git.
+- **What git fails on**: where it can't read a repository's state, takes over ten seconds, or its configuration has a filter or hook whose name is not valid UTF-8, its folder is compared as one without git.
 - **A filter set only in a repository's own `.git/config`**, as `git-crypt` and `nbstripout --install` do: it is not run, and the card shows such a file's lines as they are on disk. Set for all repositories (`git config --global`), it is run.
 - Files git ignores, unless `edit` or `write` named them. The text of very long diffs. Lines of files over 1 MB outside the repository, or once a turn's such files hold 8 MB: they are listed without them.
 - **The output of calls made inside a script.** Pi keeps the script's only.

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+	appendFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -157,6 +158,48 @@ it("starts no filter that the repository sets, and still shows the lines that ch
 		write("0.txt", "late\n");
 	});
 	assert.deepEqual(ran(), []);
+});
+
+/** `name`'s filter in the repository's own configuration, included or not; a character is a byte, as in `latin1`. */
+function rawFilter(
+	root: string,
+	{ name, part, does, included }: Record<"name" | "part" | "does", string> & { included: boolean },
+) {
+	const text = `[filter "${name}"]\n\t${part} = "${does}"\n`;
+	const path = join(root, ".git", included ? "more" : "config");
+	appendFileSync(path, text, "latin1");
+	if (included) execFileSync("git", ["config", "include.path", "more"], { cwd: root });
+	writeFileSync(join(root, ".gitattributes"), `*.txt filter=${name}\n`, "latin1");
+}
+
+for (const part of ["clean", "process"])
+	for (const included of [false, true])
+		it(`leaves alone a repository with a ${part} filter whose name is no UTF-8${included ? ", included" : ""}`, async (t) => {
+			const { root, write, filter, ran } = repository(t, { "a.txt": "one\n" });
+			const before = await takeSnapshot(env, root, context);
+			assert.ok(before);
+			// One that git would talk to ends at once instead, so that git doesn't wait for it.
+			const does = part === "clean" ? filter("raw") : filter("raw").replace(/;.*/, "");
+			rawFilter(root, { name: "a\xffb", part, does, included });
+			write("a.txt", "two\n");
+			assert.equal(await changesSince(env, before, context), undefined);
+			assert.equal(await takeSnapshot(env, root, context), undefined);
+			await dropSnapshot(env, before, context);
+			assert.deepEqual(ran(), []);
+		});
+
+it("starts no filter of the repository's with an odd name", async (t) => {
+	// Bytes of `ü` and `😀`, a name git writes with escapes, and ones that look like more of a key.
+	for (const name of ["\xc3\xbc\xf0\x9f\x98\x80", "a.b", "x.clean=y", "A", "a'b"]) {
+		const { root, write, filter, ran } = repository(t, { "a.txt": "one\n" });
+		rawFilter(root, { name, part: "clean", does: filter("odd"), included: false });
+		assert.deepEqual(
+			await seen(root, () => write("a.txt", "two\n")),
+			[["a.txt", "modified", ["-one", "+two"]]],
+			name,
+		);
+		assert.deepEqual(ran(), [], name);
+	}
 });
 
 it("runs the user's own filters as the user set them, whatever the repository says", async (t) => {

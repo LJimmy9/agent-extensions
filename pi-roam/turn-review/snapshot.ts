@@ -210,7 +210,7 @@ const HOOK = /^hook\.(.*)\.[^.]*$/s;
 /**
  * What git is to be told in repository `root`: `usual`, so that it starts none of the repository's own filters and no
  * hook, but the user's filters as the user set them up; and `unfiltered`, so that it starts no filter at all. `filters`:
- * whether the user has any. `reread`: whether one of the repository's own is off. None where git can't tell.
+ * whether the user has any. `reread`: whether one of the repository's own is off. None where git can't tell, or can't be told: it is not to read files then.
  */
 async function settingsOf(
 	env: SnapshotEnv,
@@ -231,6 +231,8 @@ async function settingsOf(
 		const end = entry.indexOf("\n");
 		const key = end < 0 ? entry : entry.slice(0, end);
 		const hook = HOOK.exec(key);
+		// One that is no UTF-8 comes changed, so git can't be told of it: it would start the program all the same.
+		if ((hook !== null || FILTER.test(key)) && key.includes("\uFFFD")) return undefined;
 		if (hook !== null) hooks.set(`hook.${hook[1]}.enabled`, "false");
 		// Programs that the user's Git LFS would start for the repository.
 		if (!own && key.startsWith("lfs.extension.")) extended = true;

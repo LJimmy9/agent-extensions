@@ -3,7 +3,17 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, it } from "node:test";
@@ -196,6 +206,17 @@ it("lists what the shell did in a repository whose filter is missing, as Git LFS
 		["old.png", "modified", 0, 0],
 	]);
 	assert.equal(files.missed, undefined);
+});
+
+it("looks through a repository with a filter that git can't be told of, and doesn't run it", async () => {
+	execFileSync("git", ["init", "-q"], { cwd: work });
+	const ran = join(folder, "ran");
+	appendFileSync(join(work, ".git/config"), `[filter "a\xff"]\n\tclean = "touch '${ran}'; cat"\n`, "latin1");
+	writeFileSync(join(work, ".gitattributes"), "*.txt filter=a\xff\n", "latin1");
+	const files = await turnOf(bash("echo x > new.txt"));
+	assert.deepEqual(brief(files), [["new.txt", "added", 1, 0]]);
+	assert.equal(files.missed, undefined);
+	assert.equal(existsSync(ran), false);
 });
 
 it("looks through a repository that git can't read", async () => {

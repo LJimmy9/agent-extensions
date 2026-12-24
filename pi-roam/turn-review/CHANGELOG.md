@@ -8,7 +8,7 @@
 
 ### Security
 
-- Comparing a repository before and after a turn no longer runs filter programs that the repository's own configuration sets, files it includes and submodules counted in. Filters set for the user or the machine, such as Git LFS, still run. Files with a filter that is off show their lines as they are on disk.
+- Comparing a repository before and after a turn no longer runs filter programs that the repository's own configuration sets, files it includes and submodules counted in. Filters set for the user or the machine, such as Git LFS, still run. Files with a filter that is off show their lines as they are on disk. Where a filter or hook has a name that is not valid UTF-8, git is not asked at all, and the folder is compared as one without git.
 
 ## [0.3.0]
 
