@@ -6,6 +6,7 @@
 --   lua/pi/theme.lua      colours, built from the page's own
 --   lua/pi/files/         the file viewer
 --   lua/pi/find/          the fuzzy finder
+--   lua/pi/compile/       running a command, its errors in the quickfix list
 
 local env = require("pi.env")
 env.read()
@@ -17,4 +18,5 @@ require("pi.clipboard").setup()
 require("pi.statusline").setup()
 require("pi.host").setup()
 require("pi.disk").setup()
+require("pi.compile").setup()
 require("pi.start").setup()

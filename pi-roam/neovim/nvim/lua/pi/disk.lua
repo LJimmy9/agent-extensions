@@ -672,6 +672,56 @@ guard_write = function(buf)
     })
 end
 
+-- Whether a :w would put a question, or fail for a reason that is known before. Answers
+-- that reason.
+local function why_not_saved(buf)
+    local path = api.nvim_buf_get_name(buf)
+    look_before_writing(buf, path)
+    local conflict = known[buf] and known[buf].conflict
+    local why = unseen(buf)
+    if why == "unreadable" then
+        return "can't be read"
+    elseif conflict == "folder" then
+        return "is a folder on disk now"
+    elseif conflict == "deleted" or (known[buf] and known[buf].base and not vim.uv.fs_stat(path)) then
+        return "was deleted on disk"
+    elseif why or conflict == "changed" then
+        return "changed on disk"
+    elseif vim.bo[buf].readonly then
+        return "is read-only"
+    elseif not vim.uv.fs_stat(vim.fs.dirname(path)) then
+        return "is in a folder that is missing"
+    elseif #lost_letters(buf, vim.bo[buf].fileencoding) > 0 then
+        return "has letters that its encoding does not have"
+    end
+end
+
+-- Saves every changed file in `folder` without a question. When one can't be saved so,
+-- none is. Answers why not, a text for each such file.
+function M.save_all_in(folder)
+    folder = util.canonical(folder .. "/x"):sub(1, -2)
+    local buffers, problems = {}, {}
+    for _, buf in ipairs(api.nvim_list_bufs()) do
+        if is_file(buf) and vim.bo[buf].modified and vim.startswith(util.canonical(api.nvim_buf_get_name(buf)), folder) then
+            buffers[#buffers + 1] = buf
+            local why = why_not_saved(buf)
+            if why then
+                problems[#problems + 1] = util.relative(api.nvim_buf_get_name(buf)) .. " " .. why
+            end
+        end
+    end
+    for _, buf in ipairs(#problems == 0 and buffers or {}) do
+        local ok, problem = pcall(api.nvim_buf_call, buf, function()
+            vim.cmd("silent write")
+        end)
+        if api.nvim_buf_is_valid(buf) and vim.bo[buf].modified then
+            local why = ok and known[buf] and known[buf].reason or not ok and util.plain_error(problem)
+            problems[#problems + 1] = util.relative(api.nvim_buf_get_name(buf)) .. " is not saved" .. (why and ": " .. why or "")
+        end
+    end
+    return problems
+end
+
 -- For a buffer whose name was changed under it (a rename in the file viewer).
 -- Neovim would refuse the next :w ("File exists") before asking any autocommand,
 -- but not for "acwrite".

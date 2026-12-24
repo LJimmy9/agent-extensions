@@ -1,5 +1,6 @@
 // The plugin on the server: `Neovim { session }`, which finds or starts the Neovim of a folder, and the sockets panes are
-// connected with. The machine rule is a terminal's: a person needs Use of the machine, read anew at each call.
+// connected with. The machine rule is a terminal's: a person needs Use of the machine, read anew at each call. And
+// `NeovimTools { session }` (`tools-object.ts`), by which the session's agents read what a `:Compile` came to.
 
 import { realpath } from "node:fs/promises";
 import {
@@ -17,7 +18,7 @@ import {
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import type { Location } from "@earendil-works/pi-roam/v1/harness";
+import { type Location, switchesValue } from "@earendil-works/pi-roam/v1/harness";
 import { callerOfPrincipal, givesTo, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	MachineConnections,
@@ -25,12 +26,18 @@ import {
 	machineAnswer,
 	reachMachine,
 } from "@earendil-works/pi-roam/v1/server/environments";
+import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { serveAttach } from "./attach.ts";
+import { NEOVIM_SWITCHES, NeovimToolsKind } from "./contract.ts";
 import { Host } from "./host.ts";
 import { messages } from "./messages.ts";
 import { ATTACH_PATH, Neovim, type Opened } from "./own.ts";
 import { neovimPlugin } from "./plugin.ts";
+import { serveTools } from "./tools-object.ts";
+
+/** The agents' tools' switches, a value per thing. */
+const NeovimSwitches = neovimPlugin.thingValue(NeovimToolsKind, "switches", switchesValue(NEOVIM_SWITCHES));
 
 export default defineFacet((facet) => {
 	const host = new Host();
@@ -39,6 +46,8 @@ export default defineFacet((facet) => {
 		host.start(dataDir, home);
 	});
 	serveAttach(facet, host);
+	serveToolSwitches(facet, NeovimToolsKind, NEOVIM_SWITCHES, NeovimSwitches);
+	serveTools(facet, host);
 	facet.serve(
 		Neovim,
 		({ session }, principal, _admitted, self) => {

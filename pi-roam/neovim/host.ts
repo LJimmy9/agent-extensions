@@ -35,6 +35,18 @@ export class Host {
 		pi: string,
 		{ renew = false, life }: { readonly renew?: boolean; readonly life?: string | undefined },
 	) {
+		const neovims = this.#of(pi);
+		this.#machines.set(keyOf(folder), machine);
+		if (life !== undefined) return neovims.rejoin(folder, life);
+		return renew ? neovims.renew(folder, terminals) : neovims.open(folder, terminals);
+	}
+
+	/** A connection to the Neovim that runs for `folder`, also one of an earlier server's; it starts none. */
+	running(folder: string, pi: string): Promise<Socket | undefined> {
+		return this.#of(pi).connect(keyOf(folder));
+	}
+
+	#of(pi: string): Neovims {
 		this.#neovims ??= new Neovims({
 			folder: this.#folder,
 			config: pluginFile("nvim"),
@@ -42,9 +54,7 @@ export class Host {
 			finder: this.#finder as NvimFinder,
 			scope: `${neovimPlugin.id("kept")}:${pi}`,
 		});
-		this.#machines.set(keyOf(folder), machine);
-		if (life !== undefined) return this.#neovims.rejoin(folder, life);
-		return renew ? this.#neovims.renew(folder, terminals) : this.#neovims.open(folder, terminals);
+		return this.#neovims;
 	}
 
 	/** The machine a folder's Neovim was opened for; undefined for one nobody opened since this server started. */

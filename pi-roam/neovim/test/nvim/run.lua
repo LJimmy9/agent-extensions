@@ -11,7 +11,7 @@ assert(vim.uv.new_timer()):start(10 * 60 * 1000, 0, function()
     io.write("\nended after ten minutes\n")
     os.exit(1)
 end)
-for _, name in ipairs({ "plan", "apply", "files", "find", "keys", "disk", "safe", "start", "theme" }) do
+for _, name in ipairs({ "plan", "apply", "files", "find", "keys", "disk", "safe", "start", "theme", "compile" }) do
     if vim.uv.fs_stat(here .. "/" .. name .. "_test.lua") then
         io.write(name, "\n")
         require(name .. "_test")

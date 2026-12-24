@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Added
+
+- `:Compile` runs a command while you edit, shows its output below, and puts the errors into the quickfix list as they come. `:Recompile` runs it again, `:CompileStop` stops it; the keys are under `<leader>r`. The folder's changed files are saved first; if one can't be, nothing runs.
+- Agents can read what the last `:Compile` came to in the Neovim of their folder: command, result, errors and output. They can't start or stop one. "Read the output of :Compile" in the settings turns it off.
+
+### Changed
+
+- The first `]q` after a run opens the run's first place. In other lists `]q` does what it did.
+
 ## [0.1.2]
 
 ### Security

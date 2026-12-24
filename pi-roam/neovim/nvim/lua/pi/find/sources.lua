@@ -534,6 +534,9 @@ function M.keys()
             add(require("pi.find.keys"), function()
                 return "In the finder"
             end)
+            add(require("pi.compile.keys"), function()
+                return "In a command's output"
+            end)
             run.add(entries)
             run.finish()
         end,

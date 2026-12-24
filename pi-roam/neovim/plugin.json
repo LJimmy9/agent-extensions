@@ -5,5 +5,5 @@
 	"title": "Neovim",
 	"description": "A real Neovim in a pane beside the chat, with its own built-in configuration: a file viewer you edit like text, a fuzzy finder, and colours that follow the page. One Neovim per project folder, which keeps running while you reload or update Pi. Needs Neovim 0.13 or newer on this device.",
 	"icon": "edit",
-	"requires": ["pi.coding", "pi.environments", "pi.files", "pi.sessions", "pi.sign-in", "pi.transcript"]
+	"requires": ["pi.coding", "pi.environments", "pi.files", "pi.harness", "pi.sessions", "pi.sign-in", "pi.transcript"]
 }

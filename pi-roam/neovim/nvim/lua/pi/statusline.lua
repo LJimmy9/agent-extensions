@@ -179,7 +179,7 @@ local function line()
 
     local head = " " .. mode[1] .. " "
     local modified = vim.bo[buf].modified and " ●" or ""
-    local locked = (vim.bo[buf].readonly or not vim.bo[buf].modifiable) and vim.bo[buf].buftype ~= "quickfix" and vim.bo[buf].buftype ~= "terminal" and " read-only" or ""
+    local locked = (vim.bo[buf].readonly or not vim.bo[buf].modifiable) and vim.bo[buf].buftype ~= "quickfix" and vim.bo[buf].buftype ~= "terminal" and vim.bo[buf].filetype ~= "pi-compile" and " read-only" or ""
 
     -- What stands at the right, and in which order it goes when there is no room.
     local right = {}
@@ -194,6 +194,8 @@ local function line()
         add(7, "PiBarName", search_count(win, buf))
         add(8, "PiBarName", selection(raw:sub(1, 1)))
     end
+    local run, colour = require("pi.compile").status()
+    add(6, colour, run)
     local git = branch(buf)
     add(3, "PiBarMuted", git and util.cut(git, 28))
     if util.is_file(buf) then

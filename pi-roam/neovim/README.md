@@ -27,7 +27,7 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 
 ## Keys
 
-`<leader>` is Space. `<leader>fk` lists every key, `g?` those of the file viewer, Shift+Tab those of the finder.
+`<leader>` is Space. `<leader>fk` lists every key, `g?` those of the file viewer and of a command's output, Shift+Tab those of the finder.
 
 | Key | |
 | --- | --- |
@@ -38,6 +38,8 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | `<leader>cm` | Write a message into the message box |
 | `<leader>cc` | Back to the message box |
 | `<leader>dd` `dr` `dk` | A file changed on disk while yours is unsaved: compare, take the disk's, keep yours |
+| `<leader>rc` `rr` `rs` `ro` | Run a command, run it again, stop it, show or hide its output |
+| `]q`, `[q` | The next and the previous place it named |
 | `gl`, `gL` | More cursors |
 | `ZR` | Restart Neovim |
 
@@ -45,9 +47,34 @@ Pi's shortcuts win over Neovim's, so Cmd+K or Cmd+1 work from inside. Esc, Tab a
 
 On a phone there is a row of keys under the text. Its Ctrl holds for the next key.
 
+## Run a command
+
+`:Compile make` runs the command in Neovim's folder while you go on editing. Without a command it asks, with the last one filled in.
+
+| Command | |
+| --- | --- |
+| `:Compile [command]` | Runs it with your shell. If one still runs, asks whether to stop it. |
+| `:Recompile` | The last command again, in the folder it ran in. One that still runs is stopped first. |
+| `:CompileStop` | Stops it and everything it started |
+
+- **Output** appears in a window below and follows the end until you scroll up. In it, Enter opens the place a line names, `]]` and `[[` go to the next and previous one, `r` runs again, `s` stops, `q` hides the window while the command runs on. The status line shows how it stands.
+- **Errors** go into the quickfix list as they come, so `]q`, `[q` and `:copen` work from anywhere. After a run, the first `]q` opens the first place. All runs share one list; yours stay (`:colder`).
+- **Known formats:** gcc, clang, make, ninja, tsc, eslint, biome, node, cargo, go, pytest and Python. Your own `errorformat` goes first. Only files that exist are listed.
+- **Saving:** changed files of the folder are saved first. If one can't be, because it changed on disk for example, none is saved, nothing runs, and Neovim says why.
+- **Limits:** the last 10,000 lines and the first 2,000 places are kept. The output says when lines were dropped.
+- The last command of each folder is remembered, also when Neovim ends, and never runs by itself. Quitting Neovim stops a running command.
+
+### Let the agent read it
+
+Ask "look at the compile errors" or "why did the build fail". The session's agent then reads the last run in the Neovim of its folder: command, result, places and output, also while it runs. It can't start or stop a command, nor read anything else in Neovim.
+
+- The output may hold secrets that the command printed. To keep agents from reading it, turn off **Read the output of :Compile** in the **Neovim** agent tools, in the settings of Pi, a project or a session.
+- The output is not written to disk. Once Neovim ends, there is nothing left to read.
+- Neovim can't answer while it waits for a key, at a question for example. The agent then gives up after 3 seconds and says so.
+
 ## Change it
 
-Everything is in `nvim/`: keys in `nvim/lua/pi/keys.lua`, the file viewer's and the finder's in `files/keys.lua` and `find/keys.lua` beside it, options in `options.lua`, colours in `theme.lua`. Apply the plugin, then press `ZR`: a running Neovim keeps what it started with.
+Everything is in `nvim/`: keys in `nvim/lua/pi/keys.lua`, those of the file viewer, the finder and a command's output in `files/keys.lua`, `find/keys.lua` and `compile/keys.lua` beside it, options in `options.lua`, colours in `theme.lua`. Apply the plugin, then press `ZR`: a running Neovim keeps what it started with.
 
 ## Move it to another machine
 
@@ -58,11 +85,11 @@ Install Neovim there, then either
 
 Nothing in it names this machine. Neovim is looked for on your login shell's PATH, then on Pi's, then in the usual folders. If you install it later, press **Check again** in the pane.
 
-What isn't in the folder: recent files, search history and rescued text, in `jl.neovim/` in Pi's data folder. They belong to the machine.
+What isn't in the folder: recent files, search history, each folder's last command and rescued text, in `jl.neovim/` in Pi's data folder. They belong to the machine.
 
 ## Who may use it
 
-Whoever may use a terminal on the machine: Neovim can run any program. Pi checks this when the pane connects and while it is open. People who may only read see "No access".
+Whoever may use a terminal on the machine: Neovim can run any program. Pi checks this when the pane connects and while it is open. People who may only read see "No access". Agents may read a command's output where they may work on the machine, and only in the folder their session works in.
 
 ## How it works
 
@@ -77,6 +104,8 @@ Whoever may use a terminal on the machine: Neovim can run any program. Pi checks
 9. `neovim-pane.tsx` draws what is around the picture: why there is none, notes, the phone's keys.
 10. `composer-link.tsx` is an invisible part of the message box: through it the pane adds quotes and gives it the keyboard. A chat hidden behind Neovim in one group of tabs has no message box; its text waits in `pending.ts`, over a reload too.
 11. `nvim/lua/pi/host.lua` is the other end: quotes, unsaved files, going back to the message box.
+12. `nvim/lua/pi/compile/` runs commands: `run.lua` the program and what it starts, `format.lua` finds the places, `output.lua` shows it.
+13. `tools.ts` is the agent's tool. It asks `tools-object.ts` on the server, which checks access and has `read-run.ts` call one fixed function in a Neovim that already runs.
 
 ## Turn it off
 

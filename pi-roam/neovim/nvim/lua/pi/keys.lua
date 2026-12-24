@@ -1,7 +1,7 @@
 -- Every global key. One line per key: modes, key, what it does, description.
 -- Change, add or remove them here; <leader>fk shows this list.
--- The keys inside the file viewer and the finder are in files/keys.lua and
--- find/keys.lua.
+-- The keys inside the file viewer, the finder and a command's output are in
+-- files/keys.lua, find/keys.lua and compile/keys.lua.
 local M = { list = {} }
 
 local group = ""
@@ -58,6 +58,13 @@ function M.setup()
     key("n", "<leader>fr", call("pi.find", "open", "recent"), "Recent files")
     key("n", "<leader>fc", call("pi.find", "open", "changed"), "Files changed in git")
     key("n", "<leader>fk", call("pi.find", "open", "keys"), "All keys")
+
+    section("Running")
+    key("n", "<leader>rr", call("pi.compile", "again"), "Run it again")
+    key("n", "<leader>rc", call("pi.compile", "prompt"), "Run a command")
+    key("n", "<leader>rs", call("pi.compile", "stop"), "Stop the command")
+    key("n", "<leader>ro", call("pi.compile", "toggle"), "Show or hide the output")
+    key("n", "]q", call("pi.compile", "next"), "Next place in the list")
 
     section("Chat")
     key("n", "<leader>cq", call("pi.quote", "normal"), "Quote this line")
