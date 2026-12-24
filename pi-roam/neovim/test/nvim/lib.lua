@@ -6,15 +6,20 @@ local M = {}
 local here = vim.fs.dirname(vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")))
 M.config = os.getenv("PI_TEST_CONFIG") or vim.fs.normalize(here .. "/../../nvim")
 M.nvim = vim.v.progpath
-M.temp = vim.uv.fs_realpath(vim.fs.dirname(vim.fn.tempname()))
+-- tempname() gives "" when Neovim can't make its own temporary folder
+local name = vim.fn.tempname()
+assert(name:sub(1, 1) == "/", "Neovim has no temporary folder")
+local parent = assert(vim.uv.fs_realpath(vim.fs.dirname(name)))
+M.temp = assert(vim.uv.fs_mkdtemp(parent .. "/tXXXXXX"))
 
 -- However this run ends, even by SIGKILL: the Neovims under test end with it. A shell
 -- gets their numbers through a pipe, which is closed when we are gone. It takes the
--- temporary folder away too, unless we do so ourselves.
+-- temporary folder away too, unless we do so ourselves: only the one made above, directly
+-- in Neovim's own, and nothing else whatever it is given.
 local guard = assert(vim.uv.new_pipe())
 assert(vim.uv.spawn("/bin/sh", {
     args = { "-c", [[trap "" TERM HUP INT
-all=" " folder=$1
+all=" " folder=$1 parent=$2
 while read -r what pid; do
     case $what in
     +) all="$all$pid " ;;
@@ -23,10 +28,13 @@ while read -r what pid; do
     esac
 done
 [ "$all" = " " ] || kill -9 $all 2>/dev/null
-if [ -n "$folder" ]; then
+case $parent in /*/*) ;; *) exit ;; esac
+case ${folder##*/} in t??????) ;; *) exit ;; esac
+if [ "$folder" = "$parent/${folder##*/}" ] && [ -d "$folder" ] && [ ! -L "$folder" ]; then
     chmod -R u+rwx "$folder" 2>/dev/null
     rm -rf "$folder"
-fi]], "guard", M.temp },
+    rmdir "$parent" 2>/dev/null
+fi]], "guard", M.temp, parent },
     stdio = { guard, nil, nil },
     detached = true,
 }))

@@ -7,18 +7,12 @@ local t = require("lib")
 t.test("apply: files on disk", function()
 local apply = require("pi.files.apply")
 
-local function temporary_folder()
-    local path = vim.fs.normalize(vim.fn.resolve(vim.fn.tempname()))
-    vim.fn.mkdir(path, "p")
-    return path
-end
-
-local home = temporary_folder()
+local home = t.folder()
 local real_home, real_data = vim.env.HOME, vim.env.XDG_DATA_HOME
 vim.env.HOME = home
 vim.env.XDG_DATA_HOME = home .. "/xdg"
 
-local root = temporary_folder()
+local root = t.folder()
 
 local function write(name, text)
     vim.fn.mkdir(vim.fs.dirname(root .. "/" .. name), "p")
