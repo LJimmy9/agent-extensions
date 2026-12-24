@@ -32,6 +32,7 @@ A turn is everything since the answer before. A run that was stopped or failed c
 - **Files of turns before it was installed.** Their tool calls show. Turns from before 0.3.0 have no pictures or models.
 - **Who made a change.** It compares what was there before with what is there after the turn, so what you or another session changed meanwhile counts too: in the repository from the turn's first tool call on, in another file from the first call that names it; and all the time from one answer to the next where a subagent worked on through the first.
 - **What git fails on**: where it can't read a repository's state, or takes over ten seconds, its folder is compared as one without git.
+- **A filter set only in a repository's own `.git/config`**, as `git-crypt` and `nbstripout --install` do: it is not run, and the card shows such a file's lines as they are on disk. Set for all repositories (`git config --global`), it is run.
 - Files git ignores, unless `edit` or `write` named them. The text of very long diffs. Lines of files over 1 MB outside the repository, or once a turn's such files hold 8 MB: they are listed without them.
 - **The output of calls made inside a script.** Pi keeps the script's only.
 
@@ -39,7 +40,7 @@ A turn is everything since the answer before. A run that was stopped or failed c
 
 - `worker.ts`, `book.ts`: harness hooks note what was there before a turn's calls, a subagent's for its own turn and for the main agent's, and compare it after its end; the counts and patches are kept with the session.
 - `stretch.ts`: what a turn started from, and the one list of files from both comparisons below. A file in both is listed once, as git has it, or from the older of the two starts. While a subagent works on, the state a turn ended at is the next one's start; else that is taken before the next tool call.
-- `snapshot.ts`: in a git repository, the folder's state as a git tree written with an index and an object folder of its own. The repository's index, objects and refs are not touched. Its hooks and its file watcher (`core.fsmonitor`) are not run; filters its configuration names, such as Git LFS, are, as with any `git add`. If that fails, as where Git LFS is not installed, it is tried once more without them.
+- `snapshot.ts`: in a git repository, the folder's state as a git tree written with an index and an object folder of its own. The repository's index, objects and refs are not touched. No program that the repository's own configuration names is run, files it includes and submodules' counted in: no hook, no file watcher (`core.fsmonitor`), no filter. Filters set for the user or the machine, such as Git LFS after `git lfs install`, are run as set there. If that fails, as where Git LFS is not installed, it is tried once more without them.
 - `folder-look.ts`: where git has no say, the folder's files by size and time of change, before and after. A look at 1200 files takes under 0.1 seconds, at 14,000 about 0.6. It is taken before a turn's first tool call and after its end.
 - `touched.ts`: each file an `edit` or `write` names, also from a script, read just before the call and again at the turn's end. It goes by the file's real path, so neither git nor the folder worked in matters. What it held before is kept with the session until then.
 - `line-diff.ts`: those two texts as a patch, without git.

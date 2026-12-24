@@ -6,6 +6,10 @@
 - On a keyboard, the arrow keys change between Files and Tool calls, as in Pi's other switches; Tab goes on to Close.
 - Renamed files are amber, as in the Changes pane, no longer violet.
 
+### Security
+
+- Comparing a repository before and after a turn no longer runs filter programs that the repository's own configuration sets, files it includes and submodules counted in. Filters set for the user or the machine, such as Git LFS, still run. Files with a filter that is off show their lines as they are on disk.
+
 ## [0.3.0]
 
 ### Added

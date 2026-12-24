@@ -1,7 +1,8 @@
 // A folder's state as a git tree, and what changed between two (`takeSnapshot`, `changesSince`). The repository is only
 // read: the index is a copy and the new objects go into a folder of their own, which finds the rest in the repository.
-// What git ignores is left out. No program that a repository names for itself is started, but for its filters (`GIT`);
-// where one of these fails, git reads the files as they are.
+// What git ignores is left out. No program that a repository names for itself is started (`GIT`, `settingsOf`), as a
+// folder from somebody else can bring its configuration along. The user's own filters run; where one fails, git reads the
+// files as they are.
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
@@ -29,9 +30,10 @@ const PATCHES_MAX = 1_000_000;
 
 /**
  * git without the programs a repository can name for itself: its file watcher and its hooks (writing an index runs one),
- * and in `run` the one that fetches missing objects. Filters have to run, as a file's content is what they make of it.
+ * and in `run` the one that fetches missing objects. What reads files also needs `settingsOf`, and none may look into a
+ * submodule, which has a configuration of its own (`linksIn`).
  */
-const GIT = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"];
+const GIT = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"];
 
 /** The repository around `folder`; none outside one. */
 export async function repositoryOf(env: SnapshotEnv, folder: string, context: Context): Promise<string | undefined> {
@@ -56,7 +58,7 @@ export async function takeSnapshot(env: SnapshotEnv, root: string, context: Cont
 	if (!(await env.createDir(`${own}/objects`, { recursive: true }, context)).ok) return undefined;
 	// With its times, which git tells an edit within the index's own second by. A repository may have none yet.
 	await run(env, root, ["cp", "-p", index, `${own}/index`], {}, context);
-	const tree = await treeOf(env, { root, objects, folder: own }, context);
+	const tree = await treeOf(env, { root, objects, folder: own }, context, true);
 	if (tree !== undefined) return { root, objects, folder: own, tree };
 	await dropSnapshot(env, { folder: own }, context);
 	return undefined;
@@ -76,7 +78,18 @@ export async function changesSince(
 		run(
 			env,
 			before.root,
-			[...GIT, "diff-tree", "-r", "-M", "--no-ext-diff", "--no-textconv", ...how, before.tree, after],
+			[
+				...GIT,
+				"diff-tree",
+				"-r",
+				"-M",
+				"--no-ext-diff",
+				"--no-textconv",
+				"--submodule=short",
+				...how,
+				before.tree,
+				after,
+			],
 			own(before),
 			context,
 		);
@@ -143,33 +156,124 @@ function counted(patch: string): { added: number; removed: number } {
 	return { added, removed };
 }
 
-/** The tree of the repository's files now, written with the snapshot's own index and objects. */
-async function treeOf(env: SnapshotEnv, at: Omit<Snapshot, "tree">, context: Context): Promise<string | undefined> {
-	const add = (off: readonly string[] = []) =>
-		run(env, at.root, [...GIT, ...off, "add", "--all", "--", "."], own(at), context);
+/**
+ * The tree of the repository's files now, written with the snapshot's own index and objects. A `first` one reads the
+ * files anew whose filter is the repository's own: the index has them as that filter made them, and later ones as they are.
+ */
+async function treeOf(
+	env: SnapshotEnv,
+	at: Omit<Snapshot, "tree">,
+	context: Context,
+	first = false,
+): Promise<string | undefined> {
+	const settings = await settingsOf(env, at.root, context);
+	if (settings === undefined) return undefined;
+	const git = (set: Settings, ...command: string[]) => {
+		const given = configured(set);
+		return run(env, at.root, [...GIT, ...given.options, ...command], { ...given.env, ...own(at) }, context);
+	};
+	const add = async (set: Settings): Promise<string | undefined> => {
+		const links = await linksIn(env, at, context);
+		if (links === undefined) return undefined;
+		const but = links.map((path) => `:(top,exclude,literal)${path}`);
+		if ((await git(set, "add", "--all", "--", ".", ...but)) === undefined) return undefined;
+		// Of a submodule only the commit it is at.
+		if (links.length > 0 && (await git(set, "update-index", "--add", "--remove", "--", ...links)) === undefined)
+			return undefined;
+		return first && settings.reread ? git(set, "add", "--renormalize", "--", ...FILTERED, ...but) : "";
+	};
 	// It may read files again, and so runs the filters too.
-	const write = (off: readonly string[] = []) => run(env, at.root, [...GIT, ...off, "write-tree"], own(at), context);
+	const write = (set: Settings) => git(set, "write-tree");
 	const since = Date.now();
-	let added = await add();
+	let added = await add(settings.usual);
 	// Git gives up when a file goes while it reads the folder, as a subagent at work makes happen.
 	for (let tries = 1; added === undefined && tries < TRIES && Date.now() - since < SOON_MS; tries++)
-		added = await add();
-	let tree = added === undefined ? undefined : await write();
-	if (tree === undefined && Date.now() - since < TIMEOUT_MS) {
-		// A filter whose program is missing, as Git LFS on a machine without it: git goes without.
-		const off = await withoutFilters(env, at.root, context);
-		if (off.length > 0 && (await add(off)) !== undefined) tree = await write(off);
-	}
+		added = await add(settings.usual);
+	let tree = added === undefined ? undefined : await write(settings.usual);
+	// A filter whose program is missing, as Git LFS on a machine without it: git goes without.
+	if (tree === undefined && settings.filters && Date.now() - since < TIMEOUT_MS)
+		if ((await add(settings.unfiltered)) !== undefined) tree = await write(settings.unfiltered);
 	return tree === undefined ? undefined : line(tree);
 }
 
-/** What turns off each filter the configuration names for repository `root`; nothing where it names none. */
-async function withoutFilters(env: SnapshotEnv, root: string, context: Context): Promise<string[]> {
-	const names = ["config", "--name-only", "--get-regexp", "^filter\\..*\\.(clean|process|required)$"];
-	const found = (await run(env, root, [...GIT, ...names], {}, context))?.split(/\r?\n/) ?? [];
-	return found
-		.filter((name) => name !== "" && !name.includes("="))
-		.flatMap((name) => ["-c", name.endsWith(".required") ? `${name}=false` : `${name}=`]);
+/** The files with a filter, but Git LFS's: what git keeps of those says that they are large, so they are not read. */
+const FILTERED = [":(top)", ...["!filter", "-filter", "filter=lfs"].map((has) => `:(top,exclude,attr:${has})`)];
+
+/** Values of git's configuration by their names, over those it has. */
+type Settings = ReadonlyMap<string, string>;
+
+/** Whose configuration is the user's own; any other is the repository's, with the files it includes. */
+const USERS = new Set(["system", "global", "command"]);
+const FILTER = /^filter\..*\.(clean|process|required)$/s;
+const HOOK = /^hook\.(.*)\.[^.]*$/s;
+
+/**
+ * What git is to be told in repository `root`: `usual`, so that it starts none of the repository's own filters and no
+ * hook, but the user's filters as the user set them up; and `unfiltered`, so that it starts no filter at all. `filters`:
+ * whether the user has any. `reread`: whether one of the repository's own is off. None where git can't tell.
+ */
+async function settingsOf(
+	env: SnapshotEnv,
+	root: string,
+	context: Context,
+): Promise<{ usual: Settings; unfiltered: Settings; filters: boolean; reread: boolean } | undefined> {
+	const listed = await run(env, root, [...GIT, "config", "--list", "--show-scope", "-z"], {}, context);
+	if (listed === undefined) return undefined;
+	const hooks = new Map<string, string>();
+	const users = new Map<string, string>();
+	// Only what is set is set anew: a filter with an empty `process` ignores its `clean`.
+	const theirs = new Set<string>();
+	let extended = false;
+	const words = listed.split("\0");
+	for (let at = 0; at + 1 < words.length; at += 2) {
+		const own = USERS.has(words[at]!);
+		const entry = words[at + 1]!;
+		const end = entry.indexOf("\n");
+		const key = end < 0 ? entry : entry.slice(0, end);
+		const hook = HOOK.exec(key);
+		if (hook !== null) hooks.set(`hook.${hook[1]}.enabled`, "false");
+		// Programs that the user's Git LFS would start for the repository.
+		if (!own && key.startsWith("lfs.extension.")) extended = true;
+		if (!FILTER.test(key)) continue;
+		if (own) users.set(key, end < 0 ? "true" : entry.slice(end + 1));
+		else theirs.add(key);
+	}
+	const none = (key: string) => (key.endsWith(".required") ? "false" : "");
+	const usual = new Map([...hooks, ...[...theirs].map((key) => [key, users.get(key) ?? none(key)] as const)]);
+	if (extended) for (const key of users.keys()) if (key.startsWith("filter.lfs.")) usual.set(key, none(key));
+	return {
+		usual,
+		unfiltered: new Map([...hooks, ...[...users.keys(), ...theirs].map((key) => [key, none(key)] as const)]),
+		filters: users.size > 0,
+		reread: [...theirs].some((key) => !key.startsWith("filter.lfs.")),
+	};
+}
+
+/** `settings` for git's command line: through the environment, as a name can have a `=`, which `-c` takes for its end. */
+function configured(settings: Settings): { options: string[]; env: Record<string, string> } {
+	const options: string[] = [];
+	const env: Record<string, string> = {};
+	for (const [name, value] of settings) {
+		const variable = `TURN_REVIEW_${options.length}`;
+		options.push(`--config-env=${name}=${variable}`);
+		env[variable] = value;
+	}
+	return { options, env };
+}
+
+/**
+ * The submodules, and other repositories inside, that the snapshot's index has, by their paths. `git add` would start a
+ * `git status` in each, which goes by that one's configuration. None where they can't be told, or not named to git.
+ */
+async function linksIn(env: SnapshotEnv, at: Omit<Snapshot, "tree">, context: Context): Promise<string[] | undefined> {
+	// Picked out where git runs, as a large repository's index is a long list. The last line says that all was read.
+	const pick = `{ "$@" && echo end; } | sed -n -e '/^160000 /p' -e '$p'`;
+	const list = [...GIT, "-c", "core.quotePath=false", "ls-files", "--stage"];
+	const found = await run(env, at.root, ["sh", "-c", pick, "sh", ...list], { ...own(at), LC_ALL: "C" }, context);
+	const lines = found?.split("\n").slice(0, -1) ?? [];
+	if (lines.pop() !== "end") return undefined;
+	const paths = lines.map((line) => line.slice(line.indexOf("\t") + 1));
+	return paths.some((path) => path.startsWith('"') || path.includes("\uFFFD")) ? undefined : paths;
 }
 
 function own({ folder, objects }: Pick<Snapshot, "folder" | "objects">): Record<string, string> {
