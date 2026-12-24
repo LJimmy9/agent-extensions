@@ -13,6 +13,10 @@
 - The mark before a wrapped line is `›`, which Pi's code font has.
 - The picture fades with Pi's own timing and strength while the connection is lost.
 
+### Security
+
+- Neovim no longer gets your clipboard without a paste. Before, when Pi wasn't opened on the device itself and the browser already allowed reading the clipboard, going into the pane handed its text to Neovim, also in a container, on an SSH host, or in a Neovim that others share. Now use the paste shortcut for text copied outside Neovim; `p` gives what was last yanked, deleted or pasted in it.
+
 ## [0.1.2]
 
 ### Security

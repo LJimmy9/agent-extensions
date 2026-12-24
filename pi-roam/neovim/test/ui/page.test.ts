@@ -408,6 +408,89 @@ for (const name of ["chrome", "webkit"] as const)
 			assert.equal(readFileSync(nvim.clipboard, "utf8"), "");
 		});
 
+		test("the clipboard reaches Neovim only by a paste", async () => {
+			const own = startNvim(); // with the plugin's configuration, which keeps what was pasted for p
+			const pages = await serve(() => own.socket);
+			try {
+				for (const here of [false, true]) {
+					const page = await openPage(browser, pages.url, { cols: 80, rows: 24, mount: { here } });
+					const lines = () => lua(page, "return vim.api.nvim_buf_get_lines(0, 0, -1, false)");
+					const told = () =>
+						page.evaluate(() => {
+							const sent = (window as Loose).test.sent.map((bytes: Uint8Array) =>
+								new TextDecoder().decode(bytes),
+							);
+							return {
+								reads: (window as Loose).reads,
+								handed: sent.filter((each: string) => each.includes("clipboard")).length,
+								outside: sent.some((each: string) => each.includes("copied outside")),
+							};
+						});
+					const paste = (text: string) =>
+						page.evaluate((text: string) => {
+							const data = new DataTransfer();
+							data.setData("text/plain", text);
+							document
+								.querySelector("textarea")
+								?.dispatchEvent(
+									new ClipboardEvent("paste", { clipboardData: data, cancelable: true, bubbles: true }),
+								);
+						}, text);
+					await press(page, ":enew!<CR>");
+					// The browser allows reading, and the pane loses the focus and gets it back.
+					await page.evaluate(async () => {
+						const { clip, test } = window as Loose;
+						Object.assign(window, { reads: 0 });
+						clip.text = "copied outside";
+						Object.defineProperty(navigator.permissions, "query", { value: async () => ({ state: "granted" }) });
+						Object.defineProperty(navigator.clipboard, "readText", {
+							value: async () => {
+								(window as Loose).reads++;
+								return clip.text;
+							},
+						});
+						(document.activeElement as HTMLElement).blur();
+						await new Promise((done) => setTimeout(done, 50));
+						test.sent.length = 0;
+						test.ui.focus();
+					});
+					await quiet(page, 300);
+					assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
+					assert.deepEqual(await told(), { reads: 0, handed: 0, outside: false }, `focus, here: ${here}`);
+
+					await press(page, "i");
+					await paste("pasted");
+					await quiet(page, 300);
+					await press(page, "<Esc>");
+					assert.deepEqual(await lines(), ["pasted"]);
+					// On one machine Neovim asks the clipboard itself.
+					assert.deepEqual(await told(), { reads: 0, handed: here ? 0 : 1, outside: false });
+					if (!here) {
+						await press(page, "p");
+						assert.deepEqual(await lines(), ["pastedpasted"], "p gives what was pasted");
+						await press(page, ":call setline(1, 'yanked')<CR>yy");
+						assert.equal(await page.evaluate(() => (window as Loose).clip.text), "yanked\n", "copied out");
+						await press(page, "p");
+						assert.deepEqual(await lines(), ["yanked", "yanked"], "p gives what was yanked");
+						// In the command line and in a terminal
+						await press(page, ":");
+						await paste("let g:x = 1");
+						await quiet(page);
+						assert.equal(await lua(page, "return vim.fn.getcmdline()"), "let g:x = 1");
+						await press(page, "<Esc>:enew! | terminal cat<CR>i");
+						await paste("to the terminal");
+						await quiet(page, 300);
+						assert.match(((await lines()) as string[]).join("\n"), /to the terminal/);
+						await press(page, "<C-\\><C-n>:bdelete!<CR>");
+					}
+					await page.context().close();
+				}
+			} finally {
+				pages.stop();
+				own.stop();
+			}
+		});
+
 		test("hidden it takes no part; a lost connection shows no gap; nothing stays", async () => {
 			const uis = () => lua(page, "return #vim.api.nvim_list_uis()");
 			assert.equal(await uis(), 1);

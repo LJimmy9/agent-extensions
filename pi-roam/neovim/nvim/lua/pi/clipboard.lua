@@ -1,6 +1,7 @@
 -- The system clipboard. On the machine the page runs on, Neovim's own way
 -- (pbcopy, wl-copy, xclip, …). Otherwise the page keeps it: it is told what is
--- yanked, and p answers from the last text known. Neovim never waits for it.
+-- yanked, and p gives what was last yanked, deleted or pasted: the page hands the
+-- clipboard over only when the user pastes. Neovim never waits for it.
 local api = vim.api
 local M = {}
 
@@ -50,7 +51,7 @@ function M.use(here)
     load(want_page and PROVIDER or nil)
 end
 
--- What the page last read from the system clipboard.
+-- What the user just pasted in the page.
 function M.set(text)
     if type(text) ~= "string" or text == joined(last[1]) then
         return

@@ -45,6 +45,8 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 
 Pi's shortcuts win over Neovim's, so Cmd+K or Cmd+1 work from inside. Esc, Tab and Ctrl keys go to Neovim.
 
+**Copy and paste:** when you open Pi on the device it runs on and work in that device's files, `y` and `p` use its clipboard. Otherwise (Pi opened from another device, a container, an SSH host) what you yank still goes to your clipboard, but Neovim gets text you copied elsewhere only when you paste it: Cmd+V, or Ctrl+Shift+V off the Mac. `p` then gives what was last yanked, deleted or pasted in Neovim.
+
 On a phone there is a row of keys under the text. Its Ctrl holds for the next key.
 
 ## Run a command
