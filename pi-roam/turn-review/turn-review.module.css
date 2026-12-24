@@ -299,6 +299,22 @@ section + section > .fold > .head {
 	font: var(--semantic-typography-ui-tertiary);
 }
 
+/* What there is no room for goes before what failed does. */
+.name > .about {
+	display: flex;
+	gap: var(--semantic-dimension-space-control-gap-medium);
+}
+
+.about > :first-child {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.about > .removed {
+	flex: none;
+}
+
 /* Who gives a tool, before its name. */
 .from {
 	margin-inline-end: var(--semantic-dimension-space-control-gap-medium);
@@ -475,6 +491,15 @@ section + section > .fold > .head {
 .parts {
 	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-large);
 	padding-inline: var(--semantic-dimension-space-padding-xx-large) var(--rail);
+}
+
+/* Scrolled to, a row in a script is clear of the script's own, which stays at the top. */
+.parts .fold {
+	scroll-margin-block-start: calc(
+		var(--semantic-dimension-size-x-large) +
+		2 *
+		var(--semantic-dimension-space-padding-x-small)
+	);
 }
 
 .parts > :first-child {

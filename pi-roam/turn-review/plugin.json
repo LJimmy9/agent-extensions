@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "jl.turn-review",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"title": "Turn review",
 	"description": "Under each finished answer: how many lines its turn changed and how many tools it called. A press opens a card above the message box with all of the turn's diffs, or its tool calls, scripts' own calls included.",
 	"icon": "rate_review",
