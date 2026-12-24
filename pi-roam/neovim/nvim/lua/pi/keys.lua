@@ -24,6 +24,21 @@ local function call(module, name, ...)
     end
 end
 
+-- <Esc> in normal mode: takes the extra cursors away, if there are any.
+local function one_cursor()
+    local cursors = vim.api.nvim_create_namespace("nvim.multicursor")
+    -- What Neovim repeats at each cursor, and a macro, may have an <Esc> of its own
+    if vim.v.cascading or vim.fn.reg_executing() ~= "" or #vim.api.nvim_buf_get_extmarks(0, cursors, 0, -1, { limit = 1 }) == 0 then
+        return "<Esc>"
+    elseif vim.fn.mode(1):find("^ni") then
+        -- After <C-o> it goes back to insert mode. From a mapping, Neovim would then run the
+        -- text typed next as commands at the other cursors; so it comes as a typed key.
+        vim.api.nvim_feedkeys("\27", "nti", false)
+        return ""
+    end
+    return ("<Cmd>call nvim_buf_clear_namespace(0, %d, 0, -1)<CR>"):format(cursors)
+end
+
 function M.setup()
     M.list = {}
 
@@ -44,6 +59,7 @@ function M.setup()
     key("x", "gl", "Q", "A cursor on every line")
     key("n", "gL", "zq*", "Cursors on this word")
     key("x", "gL", "zq*", "Cursors on the selection")
+    key("n", "<Esc>", one_cursor, "Back to one cursor", { expr = true })
 
     section("Files")
     key("n", "-", call("pi.files", "open_here"), "The folder of this file")

@@ -43,7 +43,7 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | `gl` | Leave a cursor on this word and go to its next match; again for one more, `3gl` for three. On a selection: a cursor on every line |
 | `gL` | A cursor on every match of this word or of the selection |
 | `Q` | Add or remove a single cursor here |
-| Ctrl+L | Back to one cursor |
+| Esc | Back to one cursor; from insert or visual mode, press it twice. `gQ` brings the others back |
 | `ZR` | Restart Neovim |
 
 Pi's shortcuts win over Neovim's, so Cmd+K or Cmd+1 work from inside. Esc, Tab and Ctrl keys go to Neovim.
