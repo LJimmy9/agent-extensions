@@ -1,7 +1,7 @@
 // Asks a running Neovim what its last `:Compile` came to, over a connection of its own. One fixed call, which reads; its
 // arguments are data. The pane's connection has no time limit, this one has: nobody could end the wait here.
 
-import type { Socket } from "node:net";
+import type { Duplex } from "node:stream";
 import type { AskedRun, CompileRun } from "./own.ts";
 import { Rpc } from "./ui/rpc.ts";
 
@@ -13,7 +13,7 @@ const READ = "local compile = package.loaded['pi.compile'] return compile and co
 
 /** The run; `older`: this Neovim knows no `:Compile`; `busy`: it is at a question or hangs; undefined: it ended. Ends `socket`. */
 export async function readRun(
-	socket: Socket,
+	socket: Duplex,
 	asked: AskedRun,
 	patience = ANSWER_MS,
 ): Promise<CompileRun | "older" | "busy" | undefined> {

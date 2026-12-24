@@ -2,13 +2,11 @@
 // connected with. The machine rule is a terminal's: a person needs Use of the machine, read anew at each call. And
 // `NeovimTools { session }` (`tools-object.ts`), by which the session's agents read what a `:Compile` came to.
 
-import { realpath } from "node:fs/promises";
 import {
 	type Admission,
 	type AdmitSelf,
 	allow,
 	type Ctx,
-	callerKeyOf,
 	contribute,
 	defineFacet,
 	deny,
@@ -22,14 +20,15 @@ import { type Location, switchesValue } from "@earendil-works/pi-roam/v1/harness
 import { callerOfPrincipal, givesTo, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	MachineConnections,
+	type MachineKeep,
 	machineAccess,
 	machineAnswer,
-	reachMachine,
 } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { serveAttach } from "./attach.ts";
 import { NEOVIM_SWITCHES, NeovimToolsKind } from "./contract.ts";
+import { machineKind, reachFolder } from "./folder.ts";
 import { Host } from "./host.ts";
 import { messages } from "./messages.ts";
 import { ATTACH_PATH, Neovim, type Opened } from "./own.ts";
@@ -41,13 +40,16 @@ const NeovimSwitches = neovimPlugin.thingValue(NeovimToolsKind, "switches", swit
 
 export default defineFacet((facet) => {
 	const host = new Host();
+	/** Read here for what goes on once the page that opened a Neovim is gone. */
+	let machines: { readonly value: MachineKeep } | undefined;
 	contribute(facet, neovimPlugin.id("host"), (self) => {
+		machines = self.registry(MachineConnections);
 		const { dataDir, home } = self.registry(ServerRuntime).value;
 		host.start(dataDir, home);
 	});
 	serveAttach(facet, host);
 	serveToolSwitches(facet, NeovimToolsKind, NEOVIM_SWITCHES, NeovimSwitches);
-	serveTools(facet, host);
+	serveTools(facet, host, () => machines?.value);
 	facet.serve(
 		Neovim,
 		({ session }, principal, _admitted, self) => {
@@ -56,7 +58,7 @@ export default defineFacet((facet) => {
 			const signIns = self.get(SignIns, {});
 			const keep = self.registry(MachineConnections);
 			const runtime = self.registry(ServerRuntime);
-			const reach = async (
+			const openAt = async (
 				at: Location,
 				how: { readonly renew?: boolean; readonly life?: string | undefined },
 				ctx: Ctx<PiRoamPrincipal>,
@@ -69,27 +71,38 @@ export default defineFacet((facet) => {
 					});
 				const answer = await machineAnswer(things, session, at.machine, caller, ctx);
 				if (machineAccess(caller, answer) !== "use") return { kind: "noUse" };
-				// The kind is the server's own answer: a page could say anything.
-				const { kind } = (await things.answerOf(
-					{ workspace: session, thing: at.machine, callerKey: callerKeyOf({ kind: "server" }) },
-					ctx,
-				)) ?? { kind: undefined };
-				if (kind !== ThisDevice.name) return { kind: "elsewhere" };
-				const reached = await reachMachine(things, keep.value, session, at.machine, ctx);
-				if (reached?.terminals === undefined) return { kind: "cantKeep" };
-				const folder = await realpath(at.folder).catch(() => undefined);
-				if (folder === undefined) return { kind: "gone" };
-				host.start(runtime.value.dataDir, runtime.value.home);
-				const opened = await host.open(folder, at.machine, reached.terminals, await things.pi({}, ctx), how);
+				const kind = await machineKind(things, session, at, ctx);
+				if (kind === undefined) return { kind: "noUse" };
+				const here = kind === ThisDevice.name;
+				const opening = async () => {
+					const reached = await reachFolder(
+						things,
+						keep.value,
+						() => (machines ?? keep).value,
+						session,
+						at,
+						kind,
+						ctx,
+					);
+					if (reached.kind !== "reached") return { kind: reached.kind };
+					const { folder, terminals, other } = reached;
+					host.start(runtime.value.dataDir, runtime.value.home);
+					return host.open(folder, at.machine, terminals, await things.pi({}, ctx), { ...how, other });
+				};
+				const opened = await opening().catch((error: unknown) => {
+					// A page that lost its Neovim waits for the machine; who asks for one first is told what is wrong with it.
+					if (here || how.life !== undefined) throw error;
+					return { kind: "failed", detail: error instanceof Error ? error.message : String(error) } as const;
+				});
 				if (opened.kind === "failed") return { kind: "failed", detail: opened.detail };
 				if (opened.kind !== "ready") return opened;
 				const path = `${ATTACH_PATH}/${session}/${opened.key}`;
 				const { url } = await signIns.urlToken({ signIn: signedIn.signIn, path }, ctx);
-				return { kind: "ready", url, life: opened.life };
+				return { kind: "ready", url, life: opened.life, here };
 			};
 			return {
-				open: ({ at, life }, ctx) => reach(at, { life }, ctx),
-				renew: ({ at }, ctx) => reach(at, { renew: true }, ctx),
+				open: ({ at, life }, ctx) => openAt(at, { life }, ctx),
+				renew: ({ at }, ctx) => openAt(at, { renew: true }, ctx),
 			};
 		},
 		{ admit: admitPresent },

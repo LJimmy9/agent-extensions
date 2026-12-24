@@ -2,14 +2,12 @@
 // may work on the machine, read anew at each call; and only in a folder one of the session's conversations works in. It
 // never starts a Neovim.
 
-import { realpath } from "node:fs/promises";
 import {
 	type Admission,
 	type AdmitSelf,
 	allow,
 	type Caller,
 	type Ctx,
-	callerKeyOf,
 	constant,
 	deny,
 	type FacetHost,
@@ -19,20 +17,27 @@ import {
 	until,
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
-import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { callerKey, givesTo, ServerRuntime, SessionAccess, Things } from "@earendil-works/pi-roam/v1/server";
-import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
+import {
+	checkMachine,
+	MachineConnections,
+	type MachineKeep,
+	machineAnswer,
+} from "@earendil-works/pi-roam/v1/server/environments";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
+import { machineKind, reachFolder } from "./folder.ts";
 import type { Host } from "./host.ts";
 import { NeovimTools } from "./own.ts";
 import { readRun } from "./read-run.ts";
 
-export function serveTools(facet: FacetHost<PiRoamPrincipal>, host: Host): void {
+/** `latest`: the machines' connections as they are later on. */
+export function serveTools(facet: FacetHost<PiRoamPrincipal>, host: Host, latest: () => MachineKeep | undefined): void {
 	facet.serve(
 		NeovimTools,
 		({ session }, _principal, _admitted, self) => {
 			const things = self.get(Things, {});
+			const keep = self.registry(MachineConnections);
 			const runtime = self.registry(ServerRuntime);
 			const agents: Caller = { kind: "agent", session };
 			return {
@@ -40,15 +45,21 @@ export function serveTools(facet: FacetHost<PiRoamPrincipal>, host: Host): void 
 					if (!(await worksIn(session, at, ctx)))
 						throw invalid("args", "neovim: no conversation of this session works in that folder");
 					checkMachine(at.machine, agents, await machineAnswer(things, session, at.machine, agents, ctx));
-					const machine = await things.answerOf(
-						{ workspace: session, thing: at.machine, callerKey: callerKeyOf({ kind: "server" }) },
+					const kind = await machineKind(things, session, at, ctx);
+					if (kind === undefined) return { kind: "notRunning" };
+					const reached = await reachFolder(
+						things,
+						keep.value,
+						() => latest() ?? keep.value,
+						session,
+						at,
+						kind,
 						ctx,
 					);
-					if (machine?.kind !== ThisDevice.name) return { kind: "elsewhere" };
-					const folder = await realpath(at.folder).catch(() => undefined);
-					if (folder === undefined) return { kind: "notRunning" };
+					if (reached.kind === "elsewhere") return { kind: "elsewhere" };
+					if (reached.kind !== "reached") return { kind: "notRunning" };
 					host.start(runtime.value.dataDir, runtime.value.home);
-					const socket = await host.running(folder, await things.pi({}, ctx));
+					const socket = await host.running(reached.folder, at.machine, await things.pi({}, ctx), reached.other);
 					if (socket === undefined) return { kind: "notRunning" };
 					const run = await readRun(socket, asked);
 					if (run === undefined) return { kind: "notRunning" };

@@ -44,12 +44,14 @@ export const CLOSE_REFUSED = 4003;
  * the next in the same folder.
  */
 export const Opened = union([
-	obj({ kind: lit("ready"), url: str(), life: str() }),
+	/** `here`: on the device Pi runs on, whose clipboard may be the page's. */
+	obj({ kind: lit("ready"), url: str(), life: str(), here: bool() }),
 	/** The Neovim asked for is no more; `quit`: somebody quit it. */
 	obj({ kind: lit("over"), quit: bool() }),
 	obj({ kind: lit("missing") }),
 	obj({ kind: lit("old"), version: str() }),
 	obj({ kind: lit("noUse") }),
+	/** The session's machine is of a kind that can't run it: Windows. */
 	obj({ kind: lit("elsewhere") }),
 	obj({ kind: lit("gone") }),
 	/** This Pi can't start programs that outlive it. */

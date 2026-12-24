@@ -117,7 +117,7 @@ const BUSY =
 
 const WHY = {
 	nowhere: "This conversation works in no folder.",
-	elsewhere: "This session works on another machine. Neovim runs only on the device Pi runs on.",
+	elsewhere: "Neovim can't run on this session's machine: it needs macOS or Linux there.",
 	notRunning: "No Neovim runs for this folder, so there is no run to read. A run ends with its Neovim.",
 	older: "This Neovim started before the plugin had :Compile. ZR in Neovim restarts it.",
 } as const;

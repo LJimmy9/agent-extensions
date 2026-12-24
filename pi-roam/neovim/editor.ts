@@ -44,6 +44,7 @@ export type EditorDeps = {
 	readonly colors: (element: HTMLElement) => NeovimColors;
 	readonly takesKey: (event: KeyboardEvent) => boolean;
 	readonly touch: boolean;
+	/** The page is on the device Pi runs on. */
 	readonly here: boolean;
 	readonly label: string;
 	/** Keeps the keyboard in the pane while no Neovim takes it. */
@@ -256,7 +257,8 @@ export class Editor {
 		const socket = this.#deps.connect(answer.url);
 		// Any word of the server's, also what isn't for the UI.
 		socket.addEventListener("message", () => attempt === this.#attempt && this.#heard());
-		const { takesKey, touch, here, label } = this.#deps;
+		const { takesKey, touch, label } = this.#deps;
+		const here = this.#deps.here && answer.here;
 		this.#ui = this.#deps.mount({
 			element: this.#element,
 			socket,
