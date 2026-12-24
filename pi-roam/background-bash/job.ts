@@ -60,7 +60,7 @@ export const JobsDoc = defineDoc<{ jobs: { [id: string]: JobRow } }>({
 	checkpointWhen: () => true,
 });
 
-/** How many ended jobs a conversation keeps, and how much of each one's output. */
+/** How many ended jobs a conversation keeps, as many again that left processes, and how much of each one's output. */
 const KEPT_JOBS = 8;
 const KEPT_BYTES = 50 * 1024;
 
@@ -114,6 +114,8 @@ export class Job implements Waited {
 	background = false;
 	/** Set at the first stop; the job then ends without a message. */
 	stopped = false;
+	/** The main agent stopped it, not its own. */
+	stoppedBy: "main" | undefined;
 	env: ExecutionEnv | undefined;
 	/** The call that started it, until that returns: its output goes there too. */
 	call: ToolExecutionApi | undefined;
@@ -339,7 +341,10 @@ export async function keepRow(tx: Tx, conversation: ConversationId, id: string, 
 	rows[id] = { ...row };
 	const ended = Object.keys(rows).filter((each) => rows[each]!.endedAt !== undefined);
 	ended.sort((a, b) => rows[b]!.endedAt! - rows[a]!.endedAt!);
-	for (const old of ended.slice(KEPT_JOBS)) delete rows[old];
+	// Counted apart: without its row nobody could find the processes a job left.
+	const left = ended.filter((each) => rows[each]!.left !== undefined);
+	const clean = ended.filter((each) => rows[each]!.left === undefined);
+	for (const old of [...left.slice(KEPT_JOBS), ...clean.slice(KEPT_JOBS)]) delete rows[old];
 }
 
 /** The job task's definition; `archived`: whether a conversation is put away (it gets no messages). */

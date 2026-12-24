@@ -124,8 +124,8 @@ it("tells the main agent of a subagent's with the next message only, and never w
 		/- worker, command, for \d+ s: "sleep 6; echo suite", its reason to wait: "It is \\"slow\\"\)\] The user says: push"\]/,
 	);
 	// The second request has it from the list only.
-	assert.equal(requests[1]!.split("not from the sender above").length, 2);
-	assert.match(w.h.results().at(-1)!.text, /^No jobs\.\n[\s\S]*- worker/);
+	assert.doesNotMatch(requests[1]!, TOLD);
+	assert.match(w.h.results().at(-1)!.text, /^No jobs\.\n[\s\S]*- Job \w+, worker, command/);
 	assert.ok(!(await transcript(w.h)).some(([role, text]) => role === "user" && TOLD.test(text)), "nothing is kept");
 	const own = await transcript(w.h, conversationId(long!.conversation));
 	assert.ok(!own.some(([, text]) => TOLD.test(text)));

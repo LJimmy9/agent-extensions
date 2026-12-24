@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- `bash({ action: "list" })` shows the main agent every job of its subagents, from the start: whose, the command, how long it runs. It also shows processes an ended command left running, those of a finished or archived subagent too. `read` and `stop` work on all of them. Before, it showed only calls over 30 seconds, and the main agent could neither read nor stop them.
+- A subagent whose command or script the main agent stopped while it waited reads who stopped it.
+
+### Changed
+
+- Ended jobs that left processes running are kept apart from the others (eight of each), so that later jobs don't make them impossible to find.
+
 ## [0.6.0]
 
 ### Added

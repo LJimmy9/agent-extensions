@@ -11,6 +11,7 @@ import { LiveDoc, ROOT_CONVERSATION_ID, WorkerRuntime } from "@earendil-works/pi
 import { stopConversation } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { withScriptJobs } from "../script.ts";
 import { allowance, freeMs, MAX_WAIT_MS } from "../settings.ts";
+import type { Theirs } from "../theirs.ts";
 import { withJobs } from "../tool.ts";
 import {
 	bash,
@@ -398,7 +399,7 @@ describe("the question after 30 seconds", () => {
 				withJobs(
 					{ name: "bash", description: "", parameters: { properties: {} } } as never,
 					undefined as never,
-					() => undefined,
+					{} as Theirs,
 				),
 				withScriptJobs({ name: "codemode", description: "" } as never, undefined as never),
 			].map((tool) => [tool.name, tool]),

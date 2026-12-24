@@ -3,7 +3,6 @@
 
 import { type Context, withCancel } from "@earendil-works/pi-roam/v1";
 import type {
-	ConversationId,
 	TaskId,
 	ToolExecutionApi,
 	ToolExecutionResult,
@@ -26,13 +25,15 @@ import {
 	scriptStatusText,
 	short,
 	statusText,
+	stoppedByMainText,
 	stoppedText,
 	unfinishedText,
 } from "./texts.ts";
+import type { Theirs } from "./theirs.ts";
 
 const ACTIONS = ["list", "read", "wait", "stop", "checkin"] as const;
 
-type Args = {
+export type Args = {
 	readonly command?: string;
 	readonly timeout?: number;
 	readonly wait?: number;
@@ -72,14 +73,10 @@ const PROPERTIES = {
 };
 
 /**
- * The base `bash` with jobs; `task`: the job task as this plugin's code installs it; `others`: what an agent reads of
- * other agents' long calls in its list.
+ * The base `bash` with jobs; `task`: the job task as this plugin's code installs it; `theirs`: what the
+ * main agent sees of its subagents' jobs and does with them.
  */
-export function withJobs(
-	base: ToolRegistration,
-	task: ReturnType<typeof jobTask>,
-	others: (reader: ConversationId, now: number) => string | undefined,
-): ToolRegistration {
+export function withJobs(base: ToolRegistration, task: ReturnType<typeof jobTask>, theirs: Theirs): ToolRegistration {
 	const parameters = base.parameters as ObjectSchema;
 	const structured = base.structuredOutputSchema as ObjectSchema | undefined;
 	return {
@@ -106,7 +103,7 @@ export function withJobs(
 				}),
 		execute: async (given, api, context) => {
 			const args = checked(given as Args);
-			if (args.command === undefined) return control(args, others, api, context);
+			if (args.command === undefined) return control(args, theirs, api, context);
 			// These are this plugin's: the base gets the rest as it came.
 			const { wait, background, reason, job: _job, action: _action, ...rest } = args;
 			if (api.env === undefined) return base.execute(rest, api, context);
@@ -211,6 +208,7 @@ async function start(
 	if (finished === true) {
 		if (job.left.length > 0 && !job.stopped)
 			api.diagnostic({ severity: "info", code: "processes_left", message: leftText(job.id, job.left) });
+		if (job.stoppedBy !== undefined) throw new Error(stoppedByMainText(job.tail.read().text));
 		const outcome = job.outcome!;
 		if (!outcome.ok) throw outcome.error;
 		const value = outcome.value as ToolExecutionResult;
@@ -265,10 +263,10 @@ async function waitAction(
 	return ended === true ? true : (earlyOf(ended, asked, missing) ?? false);
 }
 
-/** A job's action. An agent controls its own conversation's jobs only. */
+/** A job's action. An agent controls its own conversation's jobs; the main agent also reads and stops its subagents'. */
 async function control(
 	args: Args,
-	others: (reader: ConversationId, now: number) => string | undefined,
+	theirs: Theirs,
 	api: ToolExecutionApi,
 	context: Context,
 ): Promise<ToolExecutionResult> {
@@ -281,17 +279,20 @@ async function control(
 		const lines = [...rows]
 			.sort(([, a], [, b]) => b.startedAt - a.startedAt)
 			.map(([id, row]) => listLine(id, row, now(), (jobs.get(id) ?? scripts.get(id))?.reason));
-		const theirs = others(api.conversationId, now());
+		const others = await theirs.list(api, context);
 		return answer(
-			[lines.length === 0 ? "No jobs." : lines.join("\n"), ...(theirs === undefined ? [] : [theirs])].join("\n"),
+			[lines.length === 0 ? "No jobs." : lines.join("\n"), ...(others === undefined ? [] : [others])].join("\n"),
 		);
 	}
 	const id = args.job!;
 	const live = jobs.get(id);
 	const job = live?.conversation === api.conversationId && live.handed ? live : undefined;
 	const row = kept[id];
-	if (job === undefined && row === undefined)
+	if (job === undefined && row === undefined) {
+		const done = await theirs.control(args, api, context);
+		if (done !== undefined) return done;
 		throw new Error(`No job ${id} here. bash({ action: "list" }) shows yours.`);
+	}
 	if (row?.script !== undefined) return controlScript(id, row, args, api, context);
 	/** The answer about an ended job. */
 	const over = (at: JobRow, bytes?: number) => answer(endText(id, at, bytes), { job: id, running: false, ...of(at) });
@@ -412,7 +413,7 @@ async function controlScript(
 }
 
 /** A row's part of the structured output. */
-function of(row: JobRow) {
+export function of(row: JobRow) {
 	const { output, truncated, exitCode, fullOutputPath } = row;
 	return {
 		output,
@@ -423,6 +424,6 @@ function of(row: JobRow) {
 }
 
 /** An action's result: `text` for the model, `fields` beside the output for a script. */
-function answer(text: string, fields: Record<string, string | number | boolean> = {}): ToolExecutionResult {
+export function answer(text: string, fields: Record<string, string | number | boolean> = {}): ToolExecutionResult {
 	return { output: [{ type: "text", text }], structuredOutput: { output: text, truncated: false, ...fields } };
 }

@@ -58,6 +58,8 @@ export type RunningScript = Waited & {
 	/** Who waits for its end: they tell it, no message does. */
 	waiting: number;
 	checkInAt: (time: number) => void;
+	/** The main agent stopped it, not its own. */
+	stoppedBy?: "main";
 	/** Ends it and every process its commands started; answers what is still there. */
 	stop(): Promise<Found>;
 };
@@ -334,7 +336,7 @@ async function run(
 		await runtime.waitForTask(script, context);
 		const left = (await stopping)?.processes ?? [];
 		const stored = (await runtime.snapshot(NestedCallDoc, runtime.taskId, KEY, context))?.result;
-		const result = resultOf(stored);
+		const result = entry.stoppedBy === undefined ? resultOf(stored) : STOPPED_BY_MAIN;
 		await runtime.commit(async (tx) => {
 			const row = (await tx.doc(JobsDoc, conversationId)).jobs[id];
 			// No row: the model's call still waits, and takes the result.
@@ -363,6 +365,12 @@ async function run(
 		changed();
 	}
 }
+
+/** What a script comes to when the main agent stopped it. */
+const STOPPED_BY_MAIN: ScriptResult = {
+	output: [{ type: "text", text: "The main agent stopped this script." }],
+	isError: true,
+};
 
 /** The tool result the nested call `stored`: its output came back as a program's value (one item bare). */
 function resultOf(stored: unknown): ScriptResult {

@@ -13,7 +13,7 @@ import { othersText, short } from "./texts.ts";
 export type Settings = SessionSettings | null | undefined;
 
 /** The commands and scripts that run, a script standing for the commands it waits for. */
-function underWay(): (readonly [id: string, call: Job | RunningScript, kind: RunningCall["kind"]])[] {
+export function underWay(): (readonly [id: string, call: Job | RunningScript, kind: RunningCall["kind"]])[] {
 	return [
 		...[...jobs.values()]
 			.filter((job) => job.outcome === undefined && (job.script === undefined || job.handed))

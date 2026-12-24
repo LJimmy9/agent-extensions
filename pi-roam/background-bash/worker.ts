@@ -15,12 +15,13 @@ import {
 	WorkerRuntime,
 	wrapTool,
 } from "@earendil-works/pi-roam/v1/worker";
-import { HarnessPlugins, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
+import { HarnessPlugins, SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
 import { type RunningCall, RunningCalls } from "./contract.ts";
 import { jobs, jobTask } from "./job.ts";
 import { backgroundBash } from "./plugin.ts";
-import { followCalls, othersCalls, tellsMain } from "./running.ts";
+import { followCalls, tellsMain } from "./running.ts";
 import { scripts, scriptTask, withScriptJobs } from "./script.ts";
+import { theirJobs } from "./theirs.ts";
 import { withJobs } from "./tool.ts";
 
 /** What `wrapTool` reads of the tools it wraps: their names. */
@@ -30,6 +31,7 @@ const CODEMODE = { name: "codemode" } as ToolRegistration;
 export default defineFacet((host) => {
 	contribute(host, backgroundBash.id("jobs"), (self) => {
 		const settings = self.registry(SessionSettings);
+		const harness = self.registry(SessionHarness);
 		const runtime = self.registry(WorkerRuntime);
 		const isArchived = (key: ConversationKey): boolean => {
 			const now = settings.value;
@@ -38,15 +40,17 @@ export default defineFacet((host) => {
 		const archived = (conversation: ConversationId) => isArchived(conversationKey(conversation));
 		const task = jobTask(archived);
 		const script = scriptTask(archived);
+		const theirs = theirJobs(
+			() => settings.value,
+			() => harness.value,
+		);
 		self.contribute(HarnessPlugins, [
 			defineExtension({
 				name: backgroundBash.id("bash"),
 				tasks: [task, script],
 				hooks: [tellsMain(() => settings.value)],
 				wraps: [
-					wrapTool(BASH, (base) =>
-						withJobs(base, task, (reader, now) => othersCalls(settings.value, reader, now)),
-					),
+					wrapTool(BASH, (base) => withJobs(base, task, theirs)),
 					wrapTool(CODEMODE, (base) => withScriptJobs(base, script)),
 				],
 			}),

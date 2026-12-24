@@ -6,6 +6,7 @@ An agent waits for a long `bash` command or Code Mode script with its turn open,
 
 - `bash({ command })` answers when the command ends. When a message for the agent comes in meanwhile, the command is handed back at once: the output so far, a job id, why, and what to mind while it runs. Pi then places the message, and the agent reads it in its next request. Without a message that happens after 30 seconds, with a question (below). `wait` (seconds) shortens that. `background: true` hands it back at once, `timeout` still kills the command and may be longer.
 - `bash({ job, action })` controls a job of the agent's own conversation: `read`, `wait` (until the job ends, a message comes in, or the time is up), `stop`, `checkin` (the next check-in after `wait` seconds, any number). `bash({ action: "list" })` lists them. `command` and `action` exclude each other.
+- The main agent's `list` also shows its subagents' jobs: see "The main agent and its subagents' jobs". A subagent sees and controls its own only.
 - The tool's description and every answer about a running job say: it has not passed or finished, so don't merge, report success or build on it before its result has come; don't edit files it is testing or building; with nothing else to do, wait for the job (unless it never ends, as a server) instead of ending the turn. The answers say it in full once per job, then in a few words.
 - A handed-back job's result comes as one message, which wakes an idle agent. No message comes for a result a `wait` got or for a job that was stopped. Check-ins come 2, 5 and 15 minutes after the start, then every 15 minutes, but none while the agent waits for the job.
 - A script (Code Mode) is handed back as a job by the same rules, whatever it waits for. It runs on, and the same actions control it; `stop` ends its commands with it. `read` and check-ins show its calls under way.
@@ -23,7 +24,22 @@ An agent waits 30 seconds for a command or script, in all: several short waits a
 ## Who sees the reason
 
 - People: on the card of the running call, when they open it. A plugin can show the session's long calls: see "For other plugins".
-- The main agent: each message it gets comes with its subagents' long calls (whose, what, how long, why), their subagents' too. They are added to that one request to the model, so nothing wakes the main agent and nothing of it stays in its conversation. `bash({ action: "list" })` shows them too.
+- The main agent: each message it gets comes with its subagents' long calls (whose, what, how long, why), their subagents' too. They are added to that one request to the model, so nothing wakes the main agent and nothing of it stays in its conversation.
+
+## The main agent and its subagents' jobs
+
+`bash({ action: "list" })` shows the main agent, below its own jobs, those of all its subagents:
+
+- Every command and script that runs, from its start, whether the subagent waits for it or not: job id, subagent, command, how long, the reason to wait. A script stands for the commands it waits for.
+- Every command that ended but left processes running (`nohup`, `setsid`, `&`), with those processes, looked up at that moment. A finished or archived subagent's stay listed.
+
+`read` and `stop` work on them by id; `wait` and `checkin` don't, as the result goes to the subagent. `stop` asks nothing first, so the main agent should read the job before: it sends SIGTERM and after 3 seconds SIGKILL, and names the command in its answer. A subagent that was waiting reads that the main agent stopped its command. One that wasn't gets no message, so the answer asks the main agent to tell it.
+
+Another session's jobs can't be reached: each session has a worker process and a store of its own, and `stop` ends only processes that carry the marker of a job found there.
+
+Not listed: processes this plugin can't find (see Limits), those of other tools (Pi's terminals), and what a job left once eight later ones of the same subagent left something too.
+
+When the main agent stops a subagent with the subagents plugin's `stop`, only what the subagent waits for ends; its background jobs run on. Archiving ends them all.
 
 ## For other plugins
 
