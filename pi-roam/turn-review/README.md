@@ -53,4 +53,4 @@ A turn is everything since the answer before. A run that was stopped or failed c
 - `patch.ts`, `word-diff.ts`: copies from Pi Roam (<https://github.com/earendil-works/pi>, MIT); parts of `diff-lines.tsx`, its styles and `load.ts` come from there too. See `THIRD-PARTY-NOTICES.md`.
 - `hanging.ts`: how far a wrapped line of code is set in.
 
-The tests: `npm test`, after `npm install --ignore-scripts` at the top of the repository. Those on a real page are apart: `PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm run test:browser`.
+The tests: `npm test`, after `npm install --ignore-scripts` at the top of the repository. Those on a real page are apart: `PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN=<chromium> npm run test:browser`. That needs at least one font on the machine.

@@ -31,6 +31,18 @@ export type SessionPage = {
 	close(): Promise<void>;
 };
 
+/** Whether words take room: without any font they have no width, and what is only as large as its words can't be pressed. */
+const DRAWS_TEXT = `(() => {
+	const words = document.createElement("span");
+	words.textContent = "Words";
+	document.body.append(words);
+	const { width } = words.getBoundingClientRect();
+	words.remove();
+	return width > 0;
+})()`;
+const NO_FONTS =
+	"Chromium found no fonts, so the page has no text. Install a font, or set FONTCONFIG_FILE to a configuration that names a folder of fonts.";
+
 /** The page of a session whose agent made `calls` and answered; `fill` puts there what is before. */
 export async function sessionPage(options: {
 	readonly calls: (work: string) => readonly Call[];
@@ -96,6 +108,7 @@ export async function sessionPage(options: {
 		// A phone's Enter is a new line.
 		await browser.click("[data-composer] button[aria-label=Send]");
 		await browser.wait("document.querySelector('[data-turn-review-counts] button')");
+		if (!(await browser.evaluate<boolean>(DRAWS_TEXT))) throw new Error(NO_FONTS);
 		return { browser, work, close };
 	} catch (error) {
 		await close();
