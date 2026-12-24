@@ -183,7 +183,7 @@ t.test("find: 100,000 names never block", function()
     assert(rows(e)[1]:find("button%d*42"), "the best is a button with 42: " .. rows(e)[1])
     assert(longest < 40, "keys are taken at once")
     assert(gap < 60, "the main loop is never away for long")
-end)
+end, { alone = true })
 
 t.test("find: open files and the last one go first", function()
     local e, folder = nil, t.folder({ ["a.txt"] = "", ["b.txt"] = "", ["c/z.txt"] = "" })
