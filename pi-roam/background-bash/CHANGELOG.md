@@ -6,6 +6,10 @@
 
 - The agent reads that 30 seconds are no deadline: nothing is stopped then, and a `timeout` to stay under them only loses the work. The question asks for a shorter way that still checks what is needed.
 
+### Fixed
+
+- A check-in no longer comes twice when its timer fires a millisecond early.
+
 ## [0.6.0]
 
 ### Added
