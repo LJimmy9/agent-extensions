@@ -5,9 +5,11 @@
 - `:Compile` runs a command while you edit, shows its output below, and puts the errors into the quickfix list as they come. `:Recompile` runs it again, `:CompileStop` stops it; the keys are under `<leader>r`. It runs in the current folder, so `:cd`, `:tcd` and `:lcd` choose where; `:Recompile` stays where the last run was. The project's changed files are saved first, and those of the folder it runs in; if one can't be, nothing runs.
 - Agents can read what the last `:Compile` came to in the Neovim of their folder: command, result, errors and output. They can't start or stop one. "Read the output of :Compile" in the settings turns it off.
 - Sessions that work in a container or on an SSH host: Neovim runs on that machine and opens its files. It needs Neovim 0.13 or newer there.
+- Esc in normal mode goes back to one cursor when there are more. Without more cursors it does what it did.
 
 ### Changed
 
+- `gl` leaves a cursor on this word and goes to its next match, so pressing it again adds the next one. `Q` adds or removes a single cursor, which `gl` did before.
 - The first `]q` after a run opens the run's first place. In other lists `]q` does what it did.
 - The phone's row of keys is made of Pi's own buttons, as the terminal's is: its colours, its press, and full height. "Start again" and the like are as high on a phone as Pi's.
 - The mark before a wrapped line is `›`, which Pi's code font has.
