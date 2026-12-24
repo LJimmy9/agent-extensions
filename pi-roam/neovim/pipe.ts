@@ -1,7 +1,7 @@
-// Copies bytes between a page's WebSocket and a Neovim's unix socket, both ways, unread. Each side waits for the other: a
+// Copies bytes between a page's WebSocket and a Neovim's socket, both ways, unread. Each side waits for the other: a
 // slow phone pauses Neovim's output instead of filling the server's memory, and a busy Neovim pauses the page's input.
 
-import type { Socket } from "node:net";
+import type { Duplex } from "node:stream";
 import type { WebSocketHandle } from "@earendil-works/pi-roam/v1/server";
 
 /** More than this on its way to the page pauses Neovim's side; below the other it goes on. */
@@ -38,9 +38,8 @@ export class Early {
 }
 
 /** Joins the two until one closes; `ended` is called once Neovim closed its side. */
-export function pipe(early: Early, nvim: Socket, ended: () => void): void {
+export function pipe(early: Early, nvim: Duplex, ended: () => void): void {
 	const { page } = early;
-	nvim.setNoDelay?.(true);
 	nvim.on("data", (bytes) => {
 		page.send(bytes, { binary: true }, () => {
 			if (nvim.isPaused() && page.bufferedAmount < LOW) nvim.resume();

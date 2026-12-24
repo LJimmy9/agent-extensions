@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- Sessions that work in a container or on an SSH host: Neovim runs on that machine and opens its files. It needs Neovim 0.13 or newer there.
+
 ## [0.1.2]
 
 ### Security
