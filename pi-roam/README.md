@@ -5,6 +5,7 @@ Plugins for Pi Roam, Earendil's app for working with agents. Each folder is one 
 | Plugin | What it does | Needs |
 | --- | --- | --- |
 | [autocompact](autocompact/README.md) | Summarizes a conversation's older messages at about 200,000 tokens, also on models that take far more | |
+| [background-bash](background-bash/README.md) | An agent waits for long commands and scripts, a message to it ends the wait, and the command goes on in the background | Pi Roam 1.11, Linux for ending detached processes |
 | [clear](clear/README.md) | `/clear` in the message box: the agent starts fresh, the session stays | |
 | [container](container/README.md) | A button that puts a chat in a Podman container of its own, deleted with the chat | Pi Roam 1.11, Linux with Podman |
 | [model-viewer](model-viewer/README.md) | Shows 3D models (GLB, glTF, STL, OBJ, PLY, USDZ) in the File pane | Pi Roam 1.11 |

@@ -5,6 +5,7 @@
 	"type": "module",
 	"workspaces": [
 		"pi-roam/autocompact",
+		"pi-roam/background-bash",
 		"pi-roam/clear",
 		"pi-roam/container",
 		"pi-roam/model-viewer",
@@ -18,6 +19,7 @@
 	"chord": {
 		"plugins": [
 			"pi-roam/autocompact",
+			"pi-roam/background-bash",
 			"pi-roam/clear",
 			"pi-roam/container",
 			"pi-roam/model-viewer",
