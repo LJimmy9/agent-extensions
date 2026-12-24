@@ -8,10 +8,14 @@ local function changed_file(options)
     return e, folder .. "/a.txt"
 end
 
+-- options.now: without waiting until the clock gets to it
 local function conflict(options)
     local e, path = changed_file(options)
     e:type("omine<Esc>")
     t.write(path, "one\nTWO\nthree\nfour\n")
+    if options and options.now then
+        e:look()
+    end
     e:wait_for(function()
         return e:shows("Changed on disk")
     end, "the strip")
@@ -331,7 +335,7 @@ end)
 t.test("disk: a diff with one side closed is no diff any more", function()
     local ways = { ":q<CR>", "<C-w>c", "<C-w>o", ":only<CR>", ":tabclose<CR>", ":enew<CR>", "<C-w>T", "<C-w>w:q<CR>", "<C-w>w:bd<CR>", "<C-w>w<C-w>o" }
     for _, way in ipairs(ways) do
-        local e = conflict()
+        local e = conflict({ now = true })
         e:type(" dd", 80)
         t.equal(e:lua("return vim.fn.tabpagenr('$')"), 2)
         e:type(way, 120)

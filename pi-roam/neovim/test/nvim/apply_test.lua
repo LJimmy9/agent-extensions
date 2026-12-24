@@ -7,18 +7,12 @@ local t = require("lib")
 t.test("apply: files on disk", function()
 local apply = require("pi.files.apply")
 
-local function temporary_folder()
-    local path = vim.fs.normalize(vim.fn.resolve(vim.fn.tempname()))
-    vim.fn.mkdir(path, "p")
-    return path
-end
-
-local home = temporary_folder()
+local home = t.folder()
 local real_home, real_data = vim.env.HOME, vim.env.XDG_DATA_HOME
 vim.env.HOME = home
 vim.env.XDG_DATA_HOME = home .. "/xdg"
 
-local root = temporary_folder()
+local root = t.folder()
 
 local function write(name, text)
     vim.fn.mkdir(vim.fs.dirname(root .. "/" .. name), "p")
@@ -158,9 +152,13 @@ assert(vim.deep_equal(names(), { "a.txt", "locked" }), "and leaves no partial co
 reset()
 write("a.txt", "alpha")
 write("y.txt", "why")
+-- A file where the folder of the trash is to be, on macOS and on Linux
 vim.fn.writefile({}, home .. "/.Trash")
+vim.fn.delete(home .. "/xdg", "rf")
+vim.fn.writefile({}, home .. "/xdg")
 applied, problem, changed = apply.apply({ rename("a.txt", "c.txt"), delete("y.txt") }, root, true)
 os.remove(home .. "/.Trash")
+os.remove(home .. "/xdg")
 assert(not applied and not changed and problem:find("Nothing was changed", 1, true), "a trash that fails stops everything first\n  got: " .. tostring(problem))
 assert(vim.deep_equal(names(), { "a.txt", "y.txt" }), "with every file where it was\n  got: " .. vim.inspect(names()))
 

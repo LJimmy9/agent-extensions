@@ -141,4 +141,10 @@ On the Plugins page, or `pi-roam plugin off jl.neovim`. Neovims that still run k
 
 ## Develop
 
-`npm test` runs the server with a real Neovim, and the parts that need none. `NEOVIM_TEST_PODMAN=1 npm test` also tries it in a real container of the container plugin, which it makes and deletes. `test/nvim/` tests the configuration and `test/ui/` draws the page's part by itself. There are no dependencies.
+`npm test` runs the server with a real Neovim, and the parts that need none. `NEOVIM_TEST_PODMAN=1 npm test` also tries it in a real container of the container plugin, which it makes and deletes. `test/ui/` draws the page's part by itself. There are no dependencies.
+
+`npm run test:nvim` tests the configuration in `test/nvim/`, with the `nvim` on your PATH. It takes about 20 seconds on a fast machine: each test is a process of its own, as many at a time as there are cores, 16 at most. The few that measure speed run last, one by one.
+
+- `npm run test:nvim -- find: files` runs only the tests with these words in their name.
+- `PI_TEST_JOBS=4` sets how many run at a time.
+- In a test, `e:type(keys)` returns once Neovim has done what the keys set off and rests, and `e:wait_for(check)` waits for more. A fixed `vim.wait()` is only for what must not happen.
