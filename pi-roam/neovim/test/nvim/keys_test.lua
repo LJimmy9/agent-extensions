@@ -327,6 +327,18 @@ t.test("keys: a cursor on every place of the selected text", function()
     t.equal(e:lua("return { vim.fn.getreg('a'), vim.fn.getreg('\"'), vim.o.ignorecase, vim.o.smartcase }"), { "kept", "kept too", true, true })
 end)
 
+t.test("keys: no more cursors while recording a macro", function()
+    local e = t.start()
+    local lines = { "    foo", "        foo b", "  foo" }
+    for _, keys in ipairs({ "gl", "gL", "viwgL" }) do
+        with(e, lines, { 1, 4 })
+        e:type("qq")
+        e:type(keys) -- Neovim refuses; it must not end the recording and run the rest as commands
+        t.equal({ e:lines(), cursors(e), e:lua("return vim.fn.reg_recording()") }, { lines, 0, "q" }, keys)
+        e:type("<Esc>q")
+    end
+end)
+
 t.test("keys: Esc goes back to one cursor", function()
     local e = t.start()
     local lines = { "foo a", "foo b", "foo c" }

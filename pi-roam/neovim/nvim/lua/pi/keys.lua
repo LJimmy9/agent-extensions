@@ -67,7 +67,9 @@ local function selected_text()
     end
     -- Cursors from before are on other text, which the next command would change too
     vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
-    return "<Esc>2q=`<zqn" .. (vim.bo.follow and "1q=" or "") .. "gv"
+    local follow = vim.bo.follow
+    vim.bo.follow = false -- or the way to the first place would move them
+    return "<Esc>`<zqn" .. (follow and "<Cmd>setlocal follow<CR>" or "") .. "gv"
 end
 
 function M.setup()
@@ -85,12 +87,12 @@ function M.setup()
 
     section("Editing")
     key("x", "p", "P", "Paste, keep the copy")
-    -- "2q=" keeps the search from moving the cursors already there, "*N" goes to the start of this word
+    -- Without 'follow' the search moves no cursors already there; "*N" goes to the start of this word
     -- "\C" makes the pattern match capitals exactly, whatever 'ignorecase' says, also for the n and N that follow
-    local exact = [[2q=*N:let @/ = '\\C' .. @/\<lt>CR>]]
-    key("n", "gl", '<Cmd>execute "normal! ' .. exact .. [[" .. repeat('1Qn', v:count1)<CR>]], "Cursor here, next match")
+    local exact = [[*N:let @/ = '\\C' .. @/\<lt>CR>]]
+    key("n", "gl", '<Cmd>setlocal nofollow<Bar>execute "normal! ' .. exact .. [[" .. repeat('1Qn', v:count1)<CR>]], "Cursor here, next match")
     key("x", "gl", "Q", "A cursor on every line")
-    key("n", "gL", '<Cmd>execute "normal! ' .. exact .. [[zqn" .. (&follow ? '1q=' : '')<CR>]], "Cursors on this word")
+    key("n", "gL", '<Cmd>let b:pi_follow = &follow<Bar>setlocal nofollow<Bar>execute "normal! ' .. exact .. 'zqn"<Bar>let &l:follow = b:pi_follow<CR>', "Cursors on this word")
     key("x", "gL", selected_text, "Cursors on this text", { expr = true })
     key("n", "<Esc>", one_cursor, "Back to one cursor", { expr = true })
 
