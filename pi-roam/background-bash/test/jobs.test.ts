@@ -35,7 +35,8 @@ const CHROME = process.env.CHROME_BIN ?? "";
 const CHROME_LIBS = process.env.CHROME_LIBS ?? "";
 
 /** What an agent is asked when its wait's time is up. */
-const ASKED = /what does the output show, why does it take this long, and is there a shorter way/;
+const ASKED =
+	/Nothing was stopped\. Look at it now: what does the output show, why does it take this long, and is there a shorter way that still checks what is needed/;
 /** The same after it gave a reason. */
 const AGAIN = /You waited because: "[^"]+" Does the output bear that out\?/;
 const MISSING = /Waiting on needs a reason, and none was given/;
@@ -407,7 +408,7 @@ describe("the question after 30 seconds", () => {
 		const { bash: ours, codemode } = tools;
 		assert.match(
 			ours!.description,
-			/at most 30 seconds\. Then, or when a message for you comes in, it is handed back/,
+			/at most 30 seconds\. That is no deadline: nothing is stopped then\. The command runs on[\s\S]*never to stay under 30 seconds/,
 		);
 		assert.match(
 			ours!.description,
