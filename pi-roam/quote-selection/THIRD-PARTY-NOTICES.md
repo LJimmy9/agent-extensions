@@ -4,7 +4,7 @@ This plugin draws icons from Material Symbols (https://github.com/google/materia
 
 | File here | Icon | Changed |
 | --- | --- | --- |
-| `quote-icon.tsx` | `format_quote` | its counters are left out |
+| `file-picks.ts` | `check` | no |
 | `pane-tools.tsx` | `expand_all`, `collapse_all` | no |
 
 The licence of these icons:

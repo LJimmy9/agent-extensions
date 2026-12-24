@@ -1,7 +1,7 @@
 /*
- * The checks that pick files in the Changes pane (`file-picks.ts`): a small box, the accent's fill and a tick while
- * checked. The rows of picked files take a tint of the accent; a file's header with a check hides Viewed (the check
- * stands for it) and opens or closes on a press.
+ * The checks that pick files in the Changes pane (`file-picks.ts`): the box, the tick and the states of Elanor's
+ * Checkbox, by its tokens, as they stand outside React. The rows of picked files take a tint of the accent; a file's
+ * header with a check hides Viewed (the check stands for it) and opens or closes on a press.
  */
 
 .check {
@@ -10,20 +10,17 @@
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	inline-size: 15px;
-	block-size: 15px;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
 	margin: 0;
-	border: 1.5px solid var(--semantic-color-border-primary);
-	border-radius: 4px;
-	background: var(--semantic-color-background-canvas);
-	color: var(--semantic-color-text-on-primary-fill);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-checkbox);
+	color: var(--semantic-color-icon-checkbox-indicator);
 	cursor: pointer;
 	touch-action: none;
 	-webkit-user-select: none;
 	user-select: none;
-	transition:
-		background-color 100ms ease,
-		border-color 100ms ease;
 }
 
 /* A finger's: the whole row high, 40 px wide, more to the row's start than over the chevron beside it. */
@@ -43,33 +40,47 @@
 	}
 }
 
+/* As large as the whole box: its border doesn't shrink it. */
 .check svg {
-	inline-size: 11px;
-	block-size: 11px;
-	opacity: 0;
-	transform: scale(0.6);
-	transition:
-		opacity 100ms ease,
-		transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	flex: none;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+	visibility: hidden;
 }
 
-.check:hover {
-	border-color: var(--semantic-color-background-fill-primary);
+@media (hover: hover) {
+	.check:hover {
+		background: var(--semantic-color-background-checkbox-hover);
+	}
+}
+
+.check:active {
+	background: var(--semantic-color-background-checkbox-active);
 }
 
 .check[aria-checked="true"] {
-	border-color: var(--semantic-color-background-fill-primary);
-	background: var(--semantic-color-background-fill-primary);
+	border-color: var(--semantic-color-background-checkbox-selected);
+	background: var(--semantic-color-background-checkbox-selected);
 }
 
 .check[aria-checked="true"] svg {
-	opacity: 1;
-	transform: none;
+	visibility: visible;
 }
 
 .check:focus-visible {
-	outline: 2px solid var(--semantic-color-focus-ring);
-	outline-offset: 2px;
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+	.check {
+		border-color: ButtonBorder;
+	}
+
+	.check[aria-checked="true"] {
+		background: Highlight;
+		color: HighlightText;
+	}
 }
 
 /* A file's header with a check: the check takes Viewed's place, and a press anywhere but its controls toggles it. */
@@ -81,8 +92,10 @@
 	display: none !important;
 }
 
-:global([data-quote-files-head]:hover) {
-	background: color-mix(in srgb, var(--semantic-color-background-fill-secondary-hover) 60%, var(--semantic-color-background-surface));
+@media (hover: hover) {
+	:global([data-quote-files-head]:hover) {
+		background: color-mix(in srgb, var(--semantic-color-background-fill-secondary-hover) 60%, var(--semantic-color-background-surface));
+	}
 }
 
 /* The picked files' rows: a tint of the accent. */
@@ -96,11 +109,4 @@
 
 :global([data-vcs-file][data-quote-files-picked]) {
 	border-color: color-mix(in srgb, var(--semantic-color-background-fill-primary) 45%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.check,
-	.check svg {
-		transition: none;
-	}
 }

@@ -181,9 +181,9 @@ function makeCheck(kind: Kind, path: string, label: string): HTMLElement {
 	return check;
 }
 
-/** A check's tick, drawn while it is checked. */
+/** A check's tick, seen while it is checked: Material Symbols' `check` (Apache-2.0), the one of Elanor's Checkbox. */
 const TICK =
-	'<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	'<svg aria-hidden="true" fill="currentColor" focusable="false" viewBox="0 -960 960 960"><path d="M389-267 195-460l51-52 143 143 325-324 51 51-376 375Z"/></svg>';
 
 /** Shows what is picked in `pane` on its checks and their rows. */
 function syncChecks(pane: Element): void {

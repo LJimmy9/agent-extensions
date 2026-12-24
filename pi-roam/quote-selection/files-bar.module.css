@@ -10,16 +10,16 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 6px;
+	gap: var(--semantic-dimension-space-control-gap-medium);
 	box-sizing: border-box;
 	inline-size: 100%;
-	padding: 6px 4px;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-small);
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-primary);
 	white-space: nowrap;
-	animation: rise 160ms ease-out;
+	animation: rise var(--semantic-transition-movement-popup);
 	-webkit-user-select: none;
 	user-select: none;
 }
@@ -29,80 +29,39 @@
 	flex: 1 1 0;
 	min-inline-size: 2ch;
 	block-size: 1lh;
-	padding-inline-start: 6px;
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
 	overflow: hidden;
-	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 	white-space: normal;
 }
 
+/* Elanor's buttons, to a thumb's size. */
 .barQuote,
 .barCommit,
 .barClear {
-	display: inline-flex;
 	flex: none;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	box-sizing: border-box;
 	min-inline-size: 44px;
 	block-size: 44px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-full);
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
-	touch-action: manipulation;
 }
 
-.barQuote {
-	padding-inline-start: 11px;
-	background: var(--semantic-color-background-fill-primary);
-	color: var(--semantic-color-text-on-primary-fill);
-}
-
-.barQuote:active {
-	background: var(--semantic-color-background-fill-primary-active);
-}
-
+.barQuote,
 .barCommit {
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
-}
-
-.barClear {
-	padding: 0;
-	color: var(--semantic-color-text-secondary);
-}
-
-:is(.barCommit, .barClear):active {
-	background: var(--semantic-color-background-fill-ghost-neutral-active);
-}
-
-:is(.barQuote, .barCommit, .barClear):focus-visible {
-	outline: 2px solid var(--semantic-color-focus-ring);
-	outline-offset: 1px;
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-medium);
 }
 
 /* The pane (its container) of a small phone: the words alone. */
 @container (width < 22rem) {
 	.bar {
-		gap: 4px;
+		gap: var(--semantic-dimension-space-gap-x-small);
 	}
 
-	.barQuote,
-	.barCommit {
-		padding: 0 11px;
-	}
-
-	.barQuote svg {
+	/* The icon's box. */
+	.barQuote > span {
 		display: none;
 	}
 
 	.barCount {
-		padding-inline-start: 4px;
+		padding-inline-start: var(--semantic-dimension-space-padding-x-small);
 	}
 }
 
@@ -129,7 +88,7 @@
 
 @keyframes rise {
 	from {
-		translate: 0 8px;
+		translate: 0 var(--semantic-dimension-travel-popup);
 	}
 }
 

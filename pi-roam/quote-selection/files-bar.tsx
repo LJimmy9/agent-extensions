@@ -3,21 +3,21 @@
 // side's list ends above it, so its last rows scroll clear, and it goes with the side, to the back with its tab, under
 // the sidebar and sheets.
 
-import { useMessages } from "@earendil-works/pi-roam/v1/web";
+import { Button, IconButton } from "@earendil-works/elanor-react";
+import { CloseIcon, ReplyIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type MouseEvent, type ReactPortal, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { fromCheck } from "./file-picks.ts";
 import finger from "./files-bar.module.css";
 import { messages } from "./messages.ts";
-import { FormatQuoteIcon } from "./quote-icon.tsx";
 import { ignoreSecondTap, spotOf } from "./second-tap.ts";
 import mouse from "./selection-quote.module.css";
 
 /** How far over the Changes pane's bottom edge the bar stands, for a mouse. */
 const BAR_GAP = 14;
 
-/** How far (px) the bar slides up as it comes (`files-bar.module.css`). */
-const RISE = 8;
+/** How far (px) the bar slides up as it comes: Elanor's `travel-popup` (`files-bar.module.css`). */
+const RISE = 4;
 /**
  * How long (ms) the second of a double tap is waited for: after a press on the bar, as what it opens may be worked soon;
  * and after the bar came, for a tap as `NEAR` (px) the check that brought it.
@@ -78,7 +78,6 @@ export function FilesBar(props: {
 		if (spot !== undefined) ignoreSecondTap(spot, SECOND_MS);
 		action();
 	};
-	const size = docked ? 18 : 16;
 	return createPortal(
 		<div
 			aria-label={t("filesBar")}
@@ -89,41 +88,36 @@ export function FilesBar(props: {
 			style={style}
 		>
 			<span className={styles.barCount}>{t(docked ? "picked" : "filesPicked", count)}</span>
-			<button
+			<Button
 				className={styles.barQuote}
+				iconStart={<ReplyIcon />}
 				onClick={(event) => {
 					const box = event.currentTarget.getBoundingClientRect();
 					press(() => onQuote(box))(event);
 				}}
 				title={t("quoteFiles")}
-				type="button"
 			>
-				<FormatQuoteIcon size={size} />
-				<span>{t("quote")}</span>
-			</button>
+				{t("quote")}
+			</Button>
 			{onCommit === undefined ? null : (
-				<button className={styles.barCommit} onClick={press(onCommit)} title={t("commitFilesTitle")} type="button">
+				<Button
+					className={styles.barCommit}
+					hierarchy="secondary"
+					onClick={press(onCommit)}
+					title={t("commitFilesTitle")}
+				>
 					{t("commitFiles")}
-				</button>
+				</Button>
 			)}
-			<button
+			<IconButton
 				aria-label={t("clearFiles")}
 				className={styles.barClear}
+				density="default"
 				onClick={press(onClear)}
 				title={t("clearFiles")}
-				type="button"
 			>
-				<svg
-					aria-hidden="true"
-					fill="none"
-					height={size - 2}
-					stroke="currentColor"
-					viewBox="0 0 16 16"
-					width={size - 2}
-				>
-					<path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" strokeWidth={2} />
-				</svg>
-			</button>
+				<CloseIcon />
+			</IconButton>
 		</div>,
 		docked ? pane : document.body,
 	);

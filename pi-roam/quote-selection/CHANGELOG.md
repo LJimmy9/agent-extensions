@@ -9,6 +9,7 @@
 
 ### Changed
 
+- The Quote button, the bar over picked files, the files' checks and "Added to message" look and move as Pi's own controls do: its buttons, checkbox, focus halo and shadow, a short fade in place of the bounce, and no lift on hover. Quote has the icon of Pi's own Quote.
 - Quote puts the words into the message box itself, with the caret under them, by mouse or touch, in the chat and Changes: write there, with its mentions, files, Send and Queue. In a phone's chat it opens the keyboard, with the message box above it.
 - In a narrow Changes pane folders stand in less, only a file's own row stays over its diff, and an open file's name comes before its counts. Rows are 40 px high for a finger.
 - For a finger a file's check takes a press over its row's whole height: beside the small box one did nothing, or opened the diff.
@@ -21,6 +22,7 @@
 
 ### Fixed
 
+- "Added to message" no longer moves for someone who asked for reduced motion.
 - The bar for files picked with a finger shows also where the phone's browser tells of a finer pointer than a finger.
 - The buttons of the bar over picked files are thumb-sized in Pi's own Changes pane too.
 - A tap that picks a file no longer presses what the pick brings under the finger, nor does a double tap. The row picked stays in sight above the bar, on a phone's side too.
