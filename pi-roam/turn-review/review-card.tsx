@@ -47,7 +47,7 @@ import { parsePatch } from "./patch.ts";
 import { OpenFile, Preview, Thumb, useLook } from "./preview.tsx";
 import { ScrollRail } from "./scroll-rail.tsx";
 import styles from "./turn-review.module.css";
-import { lineOf } from "./turns.ts";
+import { failuresOf, lineOf } from "./turns.ts";
 import { Lines } from "./web.tsx";
 
 export type Tab = "files" | "calls";
@@ -64,6 +64,8 @@ const TEXT_LINES = 40;
 export function ReviewCard(props: {
 	readonly turn: Turn;
 	readonly tab: Tab;
+	/** Each time it grows, the first call that failed is opened and scrolled to. */
+	readonly found: number;
 	/** Reads the turn; it stays while the session's worker is out of reach. */
 	readonly held: Reads;
 	readonly scope: Element;
@@ -71,7 +73,7 @@ export function ReviewCard(props: {
 	readonly onClose: () => void;
 }) {
 	const { t } = useMessages(messages);
-	const { turn, tab, held, scope, onTab, onClose } = props;
+	const { turn, tab, found, held, scope, onTab, onClose } = props;
 	const { entry } = turn;
 	const card = useRef<HTMLDivElement>(null);
 	const body = useRef<HTMLDivElement>(null);
@@ -123,7 +125,9 @@ export function ReviewCard(props: {
 							</>
 						) : null}
 					</div>
-					<div hidden={tab !== "calls"}>{drawn.has("calls") ? <Calls entry={entry} held={held} /> : null}</div>
+					<div hidden={tab !== "calls"}>
+						{drawn.has("calls") ? <Calls entry={entry} found={found} held={held} /> : null}
+					</div>
 				</div>
 				<ScrollRail body={body} />
 			</div>
@@ -138,7 +142,14 @@ export function ReviewCard(props: {
 				>
 					{tabs.map(([name, label]) => (
 						<SegmentedControl.Item className={styles.tab} key={name} value={name}>
-							{label}
+							<span>
+								{label}
+								{name === "files" || turn.failed === 0 ? null : (
+									<>
+										, <span className={styles.removed}>{t("failedCount", turn.failed)}</span>
+									</>
+								)}
+							</span>
 						</SegmentedControl.Item>
 					))}
 				</SegmentedControl.Root>
@@ -332,18 +343,25 @@ function FileDiff({ file: { path, status, patch, cut, unseen } }: { readonly fil
 	return <DiffLines language={codeLanguage(path)} parsed={parsed} />;
 }
 
-function Calls({ entry, held }: { readonly entry: number; readonly held: Reads }) {
+function Calls(props: { readonly entry: number; readonly found: number; readonly held: Reads }) {
+	const { entry, found, held } = props;
 	return (
 		<Loaded entry={entry} load={(entry, ctx) => held.calls({ entry }, ctx)}>
-			{(calls: readonly TurnCall[]) => calls.map((call) => <Call call={call} key={call.id} />)}
+			{(calls: readonly TurnCall[]) => {
+				const first = calls.find(({ status, calls }) => failuresOf(status === "error", calls) > 0);
+				return calls.map((call) => <Call call={call} found={call === first ? found : 0} key={call.id} />);
+			}}
 		</Loaded>
 	);
 }
 
 /** A call the agent made: a line, opened for its input and output, or for the calls a script made and its texts. */
-function Call({ call }: { readonly call: TurnCall }) {
+function Call({ call, found }: { readonly call: TurnCall; readonly found: number }) {
 	const { t } = useMessages(messages);
 	const { script, name, title, input, output, calls } = call;
+	// Not whether the script itself failed: its row says that at its end.
+	const failed = failuresOf(false, calls);
+	const first = calls.findIndex(({ status }) => status === "error");
 	const line = title === "" ? lineOf(input) : title;
 	const kind = script ? kindOfScript(calls.map((one) => one.name)) : kindOf(name);
 	const head = (
@@ -354,7 +372,7 @@ function Call({ call }: { readonly call: TurnCall }) {
 					{line === "" ? originOf(name).tool : line}
 				</strong>
 				{script ? (
-					<From names={calls.length === 0 ? [name] : calls.map((one) => one.name)}>
+					<From failed={failed} names={calls.length === 0 ? [name] : calls.map((one) => one.name)}>
 						{t("script", calls.length)}
 					</From>
 				) : (
@@ -367,18 +385,25 @@ function Call({ call }: { readonly call: TurnCall }) {
 	const comment = useComment(call.id, line === "" ? originOf(name).tool : line, callReference(call, line));
 	return (
 		<section data-review-name={line === "" ? name : line}>
-			<Fold comment={comment} head={head} headClass={styles.head}>
+			<Fold comment={comment} found={found} head={head} headClass={styles.head}>
 				{script ? (
 					<div className={styles.parts}>
 						{calls.map((one, at) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: a script's calls are told apart by their order only.
-							<Nested call={one} key={at} row={`${call.id} ${at}`} script={line} />
+							<Nested
+								call={one}
+								found={at === first ? found : 0}
+								// biome-ignore lint/suspicious/noArrayIndexKey: a script's calls are told apart by their order only.
+								key={at}
+								row={`${call.id} ${at}`}
+								script={line}
+							/>
 						))}
 						<Fold head={t("code")} headClass={styles.sub}>
 							<Text language="javascript" text={input} />
 						</Fold>
 						{output === "" ? null : (
-							<Fold head={t("returned")} headClass={styles.sub}>
+							// Where a script that failed by itself says why.
+							<Fold found={failed === 0 ? found : 0} head={t("returned")} headClass={styles.sub}>
 								<Text text={output} />
 							</Fold>
 						)}
@@ -395,8 +420,13 @@ function Call({ call }: { readonly call: TurnCall }) {
 }
 
 /** A call a script made: its line, opened for the whole of its input and why it failed. */
-function Nested(props: { readonly call: ScriptCall; readonly row: string; readonly script: string }) {
-	const { call, row, script } = props;
+function Nested(props: {
+	readonly call: ScriptCall;
+	readonly found: number;
+	readonly row: string;
+	readonly script: string;
+}) {
+	const { call, found, row, script } = props;
 	const { t } = useMessages(messages);
 	const { name, input, error } = call;
 	const line = input === "" ? originOf(name).tool : lineOf(input);
@@ -412,7 +442,7 @@ function Nested(props: { readonly call: ScriptCall; readonly row: string; readon
 		</>
 	);
 	return (
-		<Fold comment={comment} head={head} headClass={styles.sub}>
+		<Fold comment={comment} found={found} head={head} headClass={styles.sub}>
 			{input === "" ? null : <Text text={input} />}
 			{error === "" ? null : <Text text={error} />}
 			<p>{t("noOutput")}</p>
@@ -425,12 +455,30 @@ function Fold(props: {
 	readonly head: ReactNode;
 	readonly headClass: string | undefined;
 	readonly comment?: ReturnType<typeof useComment>;
+	/** Each time it grows, the row opens and comes into view. */
+	readonly found?: number;
 	readonly children: ReactNode | ((open: boolean) => ReactNode);
 }) {
-	const { head, headClass, comment, children } = props;
+	const { head, headClass, comment, found = 0, children } = props;
 	const [open, setOpen] = useState(false);
 	const [drawn, setDrawn] = useState(false);
 	const fold = useRef<HTMLDivElement>(null);
+	const [seen, setSeen] = useState(0);
+	if (seen !== found) {
+		setSeen(found);
+		if (found > 0) {
+			setOpen(true);
+			setDrawn(true);
+		}
+	}
+	// After the card is placed and its tab scrolled to where it was. A script leaves it to the row found in it.
+	useEffect(() => {
+		if (found === 0) return;
+		const frame = requestAnimationFrame(() => {
+			if (fold.current?.querySelector("[data-open]") === null) fold.current.scrollIntoView({ block: "nearest" });
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [found]);
 	useLayoutEffect(() => {
 		// Closed from deep in a long one, its row stays in view.
 		if (drawn && !open) fold.current?.scrollIntoView({ block: "nearest" });
@@ -501,20 +549,26 @@ function Mark(props: {
 	);
 }
 
-/** The line under a call: who gives its tools, before their name. */
-function From({ names, children }: { readonly names: readonly string[]; readonly children: ReactNode }) {
+/** The line under a call: who gives its tools, before their name, and how many of a script's calls failed. */
+function From(props: { readonly names: readonly string[]; readonly failed?: number; readonly children: ReactNode }) {
+	const { names, failed = 0, children } = props;
+	const { t } = useMessages(messages);
 	const all = [...new Set(names.map((name) => originOf(name).from))];
 	// Two, and how many more: a phone's line has no room for all.
 	const more = all.length - 2;
 	return (
-		<small>
-			{all.slice(0, 2).map((from) => (
-				<b className={styles.from} key={from}>
-					{from}
-				</b>
-			))}
-			{more > 0 ? <b className={styles.from}>+{more}</b> : null}
-			{children}
+		<small className={styles.about}>
+			<span>
+				{all.slice(0, 2).map((from) => (
+					<b className={styles.from} key={from}>
+						{from}
+					</b>
+				))}
+				{more > 0 ? <b className={styles.from}>+{more}</b> : null}
+				{children}
+				{failed === 0 ? null : ", "}
+			</span>
+			{failed === 0 ? null : <span className={styles.removed}>{t("failedCount", failed)}</span>}
 		</small>
 	);
 }
@@ -524,10 +578,9 @@ function Outcome({ call: { status, ms } }: { readonly call: Pick<TurnCall, "stat
 	const { t } = useMessages(messages);
 	return (
 		<span className={styles.outcome}>
-			{status === "ok" ? null : (
-				<span className={styles.removed}>{t(status === "error" ? "failed" : "cancelled")}</span>
-			)}
-			{ms === null ? null : <span data-pace={paceOf(ms)}>{lasted(ms)}</span>}
+			{status === "error" ? <span className={styles.removed}>{t("failed")}</span> : null}
+			{status === "cancelled" ? <span>{t("cancelled")}</span> : null}
+			{ms === null ? null : <span data-pace={status === "ok" ? paceOf(ms) : undefined}>{lasted(ms)}</span>}
 		</span>
 	);
 }

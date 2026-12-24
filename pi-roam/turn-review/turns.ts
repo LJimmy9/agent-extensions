@@ -53,8 +53,7 @@ export function readTurns(entries: readonly EntryLike[], open: Counted & { first
 			const listed = listedOf(message);
 			// A script counts as the calls it made; one that made none counts itself.
 			open.calls += Math.max(1, listed.length);
-			const failed = listed.filter((call) => call.status === "error").length;
-			open.failed += failed === 0 && message.isError === true ? 1 : failed;
+			open.failed += failuresOf(message.isError === true, listed);
 		} else if (message !== undefined && isAnswer(message)) {
 			const { calls, failed, first } = open;
 			ended.push({ entry: entry.id, at: message.timestamp ?? 0, first, calls, failed });
@@ -64,6 +63,12 @@ export function readTurns(entries: readonly EntryLike[], open: Counted & { first
 		}
 	}
 	return ended;
+}
+
+/** What a call counts for among the failed: a script for the calls in it that failed, any other that `failed` for one. */
+export function failuresOf(failed: boolean, calls: readonly { readonly status: string }[]): number {
+	const inside = calls.filter(({ status }) => status === "error").length;
+	return inside === 0 && failed ? 1 : inside;
 }
 
 /** The calls the agent made in `entries`, a script's own in it. */

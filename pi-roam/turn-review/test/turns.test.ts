@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { callsIn, type EntryLike, lineOf, readTurns } from "../turns.ts";
+import { callsIn, type EntryLike, failuresOf, lineOf, readTurns } from "../turns.ts";
 
 const entry = (id: number, message: object): EntryLike => ({ id, model: [message] });
 const asks = (id: number, call: string, name: string, args: object) =>
@@ -38,6 +38,36 @@ it("counts the same read in parts", () => {
 	const turns = [...readTurns(entries.slice(0, 3), open), ...readTurns(entries.slice(3), open)];
 	assert.equal(turns[0]?.calls, 3);
 	assert.equal(turns[0]?.first, 1);
+});
+
+it("counts as failed what the rows of the calls say, whichever way they ended", () => {
+	const row = (status: string) => ({ name: "bash", args: '{"command":"ls"}', status });
+	const cases: readonly (readonly [failed: number, isError: boolean, inside: readonly string[]])[] = [
+		[0, false, []],
+		[1, true, []],
+		// The script itself went well, the command in it did not.
+		[1, false, ["ok", "error"]],
+		[2, false, ["error", "ok", "error"]],
+		// One that failed by itself, by a call of it, and one stopped.
+		[1, true, ["ok"]],
+		[1, true, ["ok", "error"]],
+		[0, false, ["ok", "cancelled"]],
+		[1, true, ["cancelled", "running"]],
+	];
+	const all = cases.flatMap(([, isError, inside], at) => [
+		asks(2 * at + 1, `${at}`, "codemode", { code: "return 1" }),
+		result(2 * at + 2, `${at}`, { isError, details: { calls: inside.map(row) } }),
+	]);
+	const calls = callsIn(all);
+	assert.deepEqual(
+		calls.map(({ status, calls }) => failuresOf(status === "error", calls)),
+		cases.map(([failed]) => failed),
+	);
+	const [turn] = readTurns([...all, says(99)], { first: 1, calls: 0, failed: 0 });
+	assert.equal(turn?.failed, 7);
+	// A call whose result never came is stopped, not failed.
+	const [stopped] = callsIn([asks(1, "x", "bash", { command: "ls" })]);
+	assert.deepEqual([stopped?.status, failuresOf(false, stopped?.calls ?? [])], ["cancelled", 0]);
 });
 
 it("names a script by its comment and lists its calls, one with cut arguments by its file", () => {

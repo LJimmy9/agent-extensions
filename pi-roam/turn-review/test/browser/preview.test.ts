@@ -36,6 +36,17 @@ after(() => page?.close());
 
 const evaluate = <T>(expression: string) => page.browser.evaluate<T>(expression);
 const open = async (name: string, shown: string) => {
+	// A picture opened above it may still grow: a press goes to where the row stands once it stays there.
+	await evaluate(`(async () => {
+		const row = document.querySelector('${opener(name)}');
+		row.scrollIntoView({ block: "nearest" });
+		for (let before, same = 0; same < 4; ) {
+			const { top } = row.getBoundingClientRect();
+			same = top === before ? same + 1 : 0;
+			before = top;
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+	})()`);
 	await page.browser.click(opener(name));
 	await page.browser.wait(`document.querySelector(${JSON.stringify(`${row(name)} ${shown}`)})?.checkVisibility()`);
 };

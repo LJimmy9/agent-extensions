@@ -240,6 +240,22 @@ it("leaves out a file that is as before the turn, and a call that failed", async
 	assert.deepEqual(brief(await turnOf(write("a.txt", "three\n"))), [["a.txt", "modified", 1, 1]]);
 });
 
+it("counts a command that failed in a script that went well, and says which and why", async () => {
+	await ask(bash("true"), script(bash("true"), bash("echo x; ls missing.txt")));
+	const at = { session: harness.session, conversation: conversationKey(ROOT_CONVERSATION_ID) };
+	const { turn, calls } = await harness.host.root(async (ctx) => {
+		const review = await ctx.get(TurnReview, at);
+		const turns = await until(review.turns!, (turns) => turns.length === ended, ctx);
+		return { turn: turns[0]!, calls: await review.calls!({ entry: turns[0]!.entry }, ctx) };
+	}, context);
+	assert.deepEqual([turn.calls, turn.failed], [3, 1]);
+	assert.deepEqual(
+		calls.map(({ status, calls }) => [status, ...calls.map((one) => one.status)]),
+		[["ok"], ["ok", "ok", "error"]],
+	);
+	assert.match(calls[1]!.calls[1]!.error, /exited with code [12]/);
+});
+
 it("keeps what a file held through a restart of the worker in the middle of the turn", async () => {
 	writeFileSync(join(work, "a.txt"), "one\n");
 	harness.respond([

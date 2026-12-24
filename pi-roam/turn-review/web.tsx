@@ -24,6 +24,9 @@ export default defineFacet((_host, self) => {
 
 const TURNS = ["turns"] as const;
 
+/** The card that is open: whose, its tab, and how often its first failed call was asked for. */
+type Opened = { readonly of: string; readonly entry: number; readonly tab: Tab; readonly found: number };
+
 function TurnReviews({ where }: ComposerButtonProps) {
 	const { session, conversation } = where;
 	const [scope, setScope] = useState<Element | null>(null);
@@ -33,7 +36,7 @@ function TurnReviews({ where }: ComposerButtonProps) {
 	const here = session !== undefined && conversation !== undefined;
 	const hold = useHeld(TurnReview, here ? { session, conversation } : undefined, TURNS);
 	const feet = useFeet(here ? scope : null);
-	const [open, setOpen] = useState<{ readonly of: string; readonly entry: number; readonly tab: Tab }>();
+	const [open, setOpen] = useState<Opened>();
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const reads = held?.can.read;
 	const turns = held?.data.turns ?? [];
@@ -45,9 +48,10 @@ function TurnReviews({ where }: ComposerButtonProps) {
 		const blank = draft.getValue().every((part) => typeof part === "string" && part.trim() === "");
 		return draft.insert(commentText(reference, words, blank), { at: "end" });
 	};
-	const press = (turn: Turn, tab: Tab) => {
-		const again = shown?.entry === turn.entry && open?.tab === tab;
-		setOpen(again ? undefined : { of, entry: turn.entry, tab });
+	const press = (turn: Turn, tab: Tab, find: boolean) => {
+		const { found = 0 } = open ?? {};
+		const again = shown?.entry === turn.entry && open?.tab === tab && (!find || found > 0);
+		setOpen(again ? undefined : { of, entry: turn.entry, tab, found: find ? found + 1 : 0 });
 	};
 	return (
 		<>
@@ -55,9 +59,9 @@ function TurnReviews({ where }: ComposerButtonProps) {
 			{feet.map((foot) => {
 				const turn = byTime.get(foot.time);
 				if (turn === undefined) return null;
-				const tab = shown?.entry === turn.entry ? open?.tab : undefined;
+				const of = shown?.entry === turn.entry ? open : undefined;
 				return createPortal(
-					<Counts onOpen={(tab) => press(turn, tab)} open={tab} turn={turn} />,
+					<Counts onOpen={(tab, find = false) => press(turn, tab, find)} open={of} turn={turn} />,
 					foot.host,
 					foot.key,
 				);
@@ -67,9 +71,10 @@ function TurnReviews({ where }: ComposerButtonProps) {
 						<Commenting.Provider key={shown.entry} value={{ turn: `${of} ${shown.entry}`, add }}>
 							<Previewing.Provider value={session}>
 								<ReviewCard
+									found={open.found}
 									held={reads}
 									onClose={() => setOpen(undefined)}
-									onTab={(tab) => setOpen({ of, entry: shown.entry, tab })}
+									onTab={(tab) => setOpen({ ...open, tab })}
 									scope={scope}
 									tab={open.tab}
 									turn={shown}
@@ -83,8 +88,13 @@ function TurnReviews({ where }: ComposerButtonProps) {
 	);
 }
 
-/** A turn's counts, a button each: lines changed, and tools called. Nothing for what there is none of. */
-function Counts(props: { readonly turn: Turn; readonly open: Tab | undefined; readonly onOpen: (tab: Tab) => void }) {
+/** A turn's counts, a button each: lines changed, tools called, and failed. Nothing for what there is none of. */
+function Counts(props: {
+	readonly turn: Turn;
+	readonly open: Opened | undefined;
+	/** `find`: at the first call that failed. */
+	readonly onOpen: (tab: Tab, find?: boolean) => void;
+}) {
 	const { t } = useMessages(messages);
 	const { turn, open, onOpen } = props;
 	const { calls, failed, added, removed } = turn;
@@ -93,7 +103,7 @@ function Counts(props: { readonly turn: Turn; readonly open: Tab | undefined; re
 		<>
 			{files === 0 ? null : (
 				<Button
-					aria-expanded={open === "files"}
+					aria-expanded={open?.tab === "files"}
 					aria-label={t("reviewFiles", files, added, removed)}
 					className={styles.count}
 					density="compact"
@@ -106,10 +116,8 @@ function Counts(props: { readonly turn: Turn; readonly open: Tab | undefined; re
 			)}
 			{calls === 0 ? null : (
 				<Button
-					aria-expanded={open === "calls"}
-					aria-label={[t("reviewCalls", calls), failed === 0 ? "" : t("failedCount", failed)]
-						.filter(Boolean)
-						.join(", ")}
+					aria-expanded={open?.tab === "calls"}
+					aria-label={t("reviewCalls", calls)}
 					className={styles.count}
 					density="compact"
 					hierarchy="tertiary"
@@ -117,7 +125,18 @@ function Counts(props: { readonly turn: Turn; readonly open: Tab | undefined; re
 					onClick={() => onOpen("calls")}
 				>
 					<span>{calls}</span>
-					{failed === 0 ? null : <span className={styles.removed}>{t("failedCount", failed)}</span>}
+				</Button>
+			)}
+			{failed === 0 ? null : (
+				<Button
+					aria-expanded={open?.tab === "calls" && open.found > 0}
+					aria-label={t("showFailed", failed)}
+					className={styles.count}
+					density="compact"
+					hierarchy="tertiary"
+					onClick={() => onOpen("calls", true)}
+				>
+					<span className={styles.removed}>{t("failedCount", failed)}</span>
 				</Button>
 			)}
 		</>

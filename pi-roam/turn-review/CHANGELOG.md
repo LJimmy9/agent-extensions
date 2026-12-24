@@ -1,7 +1,15 @@
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- A script's closed row says how many of its calls failed, and the card's foot how many of all, as the count under the answer does. Before, a command that failed in a script that itself went well was counted, but no row told of it until the script was opened.
+- The count of failed calls is a button of its own: it opens the card at the first of them, its reason shown.
+
 ### Changed
 
+- The time of a failed call is no longer green, and a stopped call's "Cancelled" no longer red: it does not count as failed.
 - The card and the counts look as the rest of Pi does: its own buttons, switch, text field and arrows, the same sizes, hover and focus. The counts are as high as Copy and Quote beside them, their icons as large and as dim.
 - On a keyboard, the arrow keys change between Files and Tool calls, as in Pi's other switches; Tab goes on to Close.
 - Renamed files are amber, as in the Changes pane, no longer violet.
