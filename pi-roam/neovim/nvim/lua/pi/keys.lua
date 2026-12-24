@@ -55,10 +55,13 @@ function M.setup()
     section("Editing")
     key("x", "p", "P", "Paste, keep the copy")
     -- "2q=" keeps the search from moving the cursors already there, "*N" goes to the start of this word
-    key("n", "gl", "<Cmd>execute 'normal! 2q=*N' .. repeat('1Qn', v:count1)<CR>", "Cursor here, next match")
+    -- "\C" makes the pattern match capitals exactly, whatever 'ignorecase' says, also for the n and N that follow
+    local exact = [[2q=*N:let @/ = '\\C' .. @/\<lt>CR>]]
+    key("n", "gl", '<Cmd>execute "normal! ' .. exact .. [[" .. repeat('1Qn', v:count1)<CR>]], "Cursor here, next match")
     key("x", "gl", "Q", "A cursor on every line")
-    key("n", "gL", "zq*", "Cursors on this word")
-    key("x", "gL", "zq*", "Cursors on the selection")
+    local follow = " .. (&follow ? '1q=' : '')<CR>" -- on again if it was
+    key("n", "gL", '<Cmd>execute "normal! ' .. exact .. 'zqn"' .. follow, "Cursors on this word")
+    key("x", "gL", [[<Cmd>execute "normal! \<lt>Esc>]] .. exact .. 'gvzqn"' .. follow, "Cursors in the selection")
     key("n", "<Esc>", one_cursor, "Back to one cursor", { expr = true })
 
     section("Files")

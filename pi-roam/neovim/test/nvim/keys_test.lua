@@ -210,6 +210,53 @@ t.test("keys: a cursor at the next match", function()
     t.equal(cursors(e), 0, "no word, no cursor")
 end)
 
+t.test("keys: more cursors tell capitals apart", function()
+    local e = t.start()
+    local lines = { "foo Foo foo", "FOO foobar foo", "Foo a.b A.b", "foo" }
+    local function after(keys, cursor)
+        e:type("<Esc><C-l>2q=")
+        with(e, lines, cursor)
+        for part in keys:gmatch("%S+") do
+            e:type(part)
+        end
+        return e:lines()
+    end
+    local all = { "X Foo X", "FOO foobar X", "Foo a.b A.b", "X" }
+    t.equal(after("gl gl gl ciwX<Esc>"), all)
+    t.equal(after("gl gl gl gl gl ciwX<Esc>"), all, "around the end")
+    t.equal(after("3gl ciwX<Esc>"), all, "with a count")
+    t.equal(after("gL ciwX<Esc>"), all)
+    e:type("u")
+    t.equal(e:lines(), lines, "one undo for all")
+    t.equal(after("gL ciwX<Esc>", { 1, 10 }), all, "from inside a word")
+    t.equal(after("gL <Esc> gQ ciwX<Esc>"), all, "gQ brings them back")
+    t.equal(after("1q= gL ciwX<Esc>"), all, "while cursors follow")
+    t.equal(e:lua("return vim.bo.follow"), true, "and they still do")
+    t.equal(after("gL ciwX<Esc>", { 1, 4 }), { "foo X foo", "FOO foobar foo", "X a.b A.b", "foo" }, "Foo takes no foo")
+    t.equal(after("gl gl ciwX<Esc>", { 2, 0 }), { "foo Foo foo", "X foobar foo", "Foo a.b A.b", "foo" }, "the only FOO")
+    t.equal(after("VjogL ciwX<Esc>"), { "X Foo X", "FOO foobar X", "Foo a.b A.b", "foo" }, "only in the selected lines")
+    t.equal(after("vEgL ciwX<Esc>", { 3, 4 }), { "foo Foo foo", "FOO foobar foo", "Foo a.X A.b", "foo" }, "only in the selection")
+
+    for _, key in ipairs({ "gl", "gL", "VGogL" }) do
+        after(key .. " <Esc> gg0 n")
+        t.equal(e:cursor(), { 1, 8 }, "n after " .. key)
+        e:type("n")
+        t.equal(e:cursor(), { 2, 11 }, "n after " .. key)
+        e:type("N")
+        t.equal(e:cursor(), { 1, 8 }, "N after " .. key)
+    end
+    after("gL <Esc> gg0 /foo<CR>")
+    t.equal(e:cursor(), { 1, 4 }, "/ takes capitals as it did")
+    e:type("gg0/Foo<CR>n")
+    t.equal(e:cursor(), { 3, 0 }, "and a capital in it counts")
+    with(e, { "" })
+    for _, keys in ipairs({ "gl", "gL", "vgL" }) do
+        e:type(keys)
+        t.equal(cursors(e), 0, "nothing here to look for")
+    end
+    t.equal(e:lua("return { vim.o.ignorecase, vim.o.smartcase }"), { true, true })
+end)
+
 t.test("keys: Esc goes back to one cursor", function()
     local e = t.start()
     local lines = { "foo a", "foo b", "foo c" }

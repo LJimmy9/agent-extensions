@@ -41,7 +41,7 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | `<leader>rc` `rr` `rs` `ro` | Run a command, run it again, stop it, show or hide its output |
 | `]q`, `[q` | The next and the previous place it named |
 | `gl` | Leave a cursor on this word and go to its next match; again for one more, `3gl` for three. On a selection: a cursor on every line |
-| `gL` | A cursor on every match of this word or of the selection |
+| `gL` | A cursor on every match of this word; on a selection, only inside it. `gl` and `gL` tell capitals apart: on `foo` they leave out `Foo` |
 | `Q` | Add or remove a single cursor here |
 | Esc | Back to one cursor; from insert or visual mode, press it twice. `gQ` brings the others back |
 | `ZR` | Restart Neovim |
