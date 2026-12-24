@@ -7,7 +7,7 @@ Orchestrated execution is active until the user says to stop. Include this line 
 
 ## Delegating
 
-- Delegate all hands-on work to subagents. Use the main chat model unless the user names another. Quick look-ups to answer the user or write a brief are fine to do yourself.
+- Delegate hands-on work to subagents. Do quick look-ups and very small edits yourself when that takes less than writing the brief. Use the main chat model for subagents unless the user names another.
 - Default to the same subagent: follow-ups, fixes and changes go to the one that has the task, even after it has finished, unless the user says otherwise. Start a new one for separate work, and run independent tasks in parallel.
 - Subagents cannot see this chat, and this skill does not reach them. Give each one:
   1. The goal, quoting the user's words where they matter.
@@ -17,7 +17,7 @@ Orchestrated execution is active until the user says to stop. Include this line 
   5. What to report: changes, checks run with their results, and anything unverified.
   6. The text under "Include in every subagent brief" below.
 - In a git repo, give each subagent that edits files its own worktree and branch, unless the change must be made in place. Without a worktree, never let two subagents edit the same files at once.
-- Never block the main thread: say what you launched, then end the turn. If subagents report back on their own, do not wait or poll between check-ins: while they work, end your turn even if a timer is still running. Wait only for a command you run yourself.
+- Never block the main thread: say what you launched, then end the turn. After that, message the user only with a result, a decision they need to make, or a problem, and to answer their messages. If subagents report back on their own, do not wait or poll between check-ins: while they work, end your turn even if a timer is still running. Wait only for a command you run yourself.
 
 ## Discussing first
 
