@@ -48,6 +48,13 @@ Only quitting (`:q`, `:qa!`, `ZZ`, `:cq`) closes the pane. When Neovim crashes, 
 | Esc | Back to one cursor; from insert or visual mode, press it twice. `gQ` brings the others back |
 | `ZR` | Restart Neovim |
 
+**Pairs:** in insert mode `(` `[` `{` `"` `'` `` ` `` “ ‘ also put their other end behind the cursor, and typing that end steps over it. Backspace in an empty pair deletes both. Enter between brackets opens an indented line, with the closing one below.
+
+- One alone comes before a word or something else to enclose, after a `\`, for an apostrophe, at the end of a string, for the third of `"""` or ` ``` `, and for `'` in Rust.
+- With more cursors, a pair comes only where it is right at all of them.
+- Only in the text of files: not in the finder, the file viewer, the command line or Replace mode, and never in what you paste.
+- To turn it off, remove its lines in `nvim/lua/pi/keys.lua`.
+
 Pi's shortcuts win over Neovim's, so Cmd+K or Cmd+1 work from inside. Esc, Tab and Ctrl keys go to Neovim.
 
 **Copy and paste:** when you open Pi on the device it runs on and work in that device's files, `y` and `p` use its clipboard. Otherwise (Pi opened from another device, a container, an SSH host) what you yank goes to your clipboard, and there are two ways back:

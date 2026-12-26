@@ -116,6 +116,13 @@ function M.setup()
     key("x", "gL", selected_text, "Cursors on this text", { expr = true })
     key("n", "<Esc>", one_cursor, "Back to one cursor", { expr = true })
 
+    -- Remove these five lines to have brackets and quotes typed one by one again
+    for _, char in ipairs({ "(", ")", "[", "]", "{", "}", '"', "'", "`", "“", "”", "‘", "’" }) do
+        key("i", char, call("pi.autopairs", "char", char), "Both ends, or over it")
+    end
+    key("i", "<BS>", call("pi.autopairs", "backspace"), "Delete, both of a pair")
+    key("i", "<CR>", call("pi.autopairs", "enter"), "New line, also in a pair")
+
     section("Files")
     key("n", "-", call("pi.files", "open_here"), "The folder of this file")
     key("n", "<leader>er", call("pi.files", "open_here"), "The folder of this file")
