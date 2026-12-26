@@ -6,6 +6,7 @@
 - Agents can read what the last `:Compile` came to in the Neovim of their folder: command, result, errors and output. They can't start or stop one. "Read the output of :Compile" in the settings turns it off.
 - Sessions that work in a container or on an SSH host: Neovim runs on that machine and opens its files. It needs Neovim 0.13 or newer there.
 - `p` and `P` put what you last copied anywhere, also when Neovim runs in a container, on an SSH host, or Pi is opened from another device. The browser reads your clipboard only when you press the key, at most once for each press, and asks you the first time. In Chrome, Edge and other browsers made of Chromium; elsewhere, and when you refuse, `p` gives what was last yanked, deleted or pasted in Neovim, and the paste shortcut works as before.
+- Brackets and quotes come in pairs while you type: `(`, `[`, `{`, `"`, `'`, `` ` ``, “ and ‘ put their other end behind the cursor, and typing that end steps over it. Backspace in an empty pair deletes both, Enter between brackets opens an indented line. None comes before a word, for an apostrophe, for a third quote in a row, or in what you paste. To turn it off, remove its lines in `nvim/lua/pi/keys.lua`.
 - Esc in normal mode goes back to one cursor when there are more. Without more cursors it does what it did.
 
 ### Changed

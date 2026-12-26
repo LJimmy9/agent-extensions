@@ -88,6 +88,24 @@ t.test("keys: every one does what it says", function()
     try(e, "<Esc>")
     t.equal(cursors(e), 0)
 
+    for _, pair in ipairs({ { "(", ")" }, { "[", "]" }, { "{", "}" }, { '"', '"' }, { "'", "'" }, { "`", "`" }, { "“", "”" }, { "‘", "’" } }) do
+        with(e, { "" })
+        e:type("i")
+        try(e, pair[1])
+        t.equal(e:lines(), { pair[1] .. pair[2] })
+        try(e, pair[2])
+        t.equal({ e:lines(), e:cursor()[2] }, { { pair[1] .. pair[2] }, #pair[1] + #pair[2] })
+    end
+    with(e, { "" })
+    e:type("i(")
+    try(e, "<CR>")
+    t.equal(e:lines(), { "(", "    ", ")" })
+    with(e, { "" })
+    e:type("i(")
+    try(e, "<BS>")
+    t.equal(e:lines(), { "" })
+    e:type("<Esc>")
+
     for _, key in ipairs({ "-", "<leader>er" }) do
         with(e, { "" })
         e:type(":e src/b.txt<CR>")

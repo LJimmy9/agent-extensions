@@ -18,6 +18,8 @@ local function apostrophe(text, first, last)
     return letter_before(text, first) and letter_after(text, last + 1)
 end
 
+M.letter_before, M.apostrophe = letter_before, apostrophe -- also for autopairs.lua
+
 -- Rust's &'a str
 local function lifetime(text, at)
     return text:find("^'[%a_][%w_]*%f[^%w_']", at)
